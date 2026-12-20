@@ -3,8 +3,9 @@
 Write [ROOT](https://root.cern) files from C++ without ROOT.
 
 NoROOTo writes files that ROOT and [uproot](https://github.com/scikit-hep/uproot5)
-read like any file ROOT wrote itself. It needs a C++17 compiler and, for
-compression, zlib (build with `-DNOROOTO_ENABLE_ZLIB=OFF` to do without).
+read like any file ROOT wrote itself. It needs a C++17 compiler and zlib;
+zstd is used when it is found. Build with `-DNOROOTO_ENABLE_ZLIB=OFF` or
+`-DNOROOTO_ENABLE_ZSTD=OFF` to do without either.
 
 Supported today:
 
@@ -13,9 +14,10 @@ Supported today:
   axis titles and drawing attributes
 - nested directories, and several cycles of the same name
 - files larger than 2 GB (ROOT's 64-bit records are used where needed)
-- zlib compression, on by default at level 1 (ROOT's setting 101)
+- zlib compression, on by default at level 1 (setting 101, as ROOT's `TFile`),
+  and zstd compression (setting 505 and similar), which ROOT reads since 6.20
 
-Not yet: other compression algorithms (zstd, LZ4, LZMA), `TTree`, reading files.
+Not yet: LZ4 and LZMA compression, `TTree`, reading files.
 
 ## Example
 
@@ -43,9 +45,12 @@ int main()
 
 ```cpp
 noroot::FileOptions options;
-options.compression = noroot::Compression::ZLIB(6);    // or Compression::None()
+options.compression = noroot::Compression::ZSTD(5);    // or ZLIB(6), None(), FromSettings(505)
 noroot::File file("spectra.root", options);
 ```
+
+zstd gives much smaller files than zlib at similar speed; zlib is the default
+because it is what ROOT's `TFile` writes by default.
 
 As in ROOT, objects of 256 bytes or less, and objects that would not shrink,
 are stored uncompressed, and objects over 16 MiB are compressed in blocks.

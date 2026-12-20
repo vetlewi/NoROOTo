@@ -54,7 +54,11 @@ def check(path):
 
 def main(writer, outdir):
     os.makedirs(outdir, exist_ok=True)
-    for variant in (["small"], ["big"], ["none"], ["big", "none"]):
+    variants = [["small"], ["big"], ["none"], ["big", "none"]]
+    has_zstd = subprocess.run([writer, "--has-zstd"], check=True, capture_output=True, text=True).stdout.strip()
+    if has_zstd == "yes":
+        variants += [["zstd"], ["big", "zstd"]]
+    for variant in variants:
         path = os.path.join(outdir, f"sample-{'-'.join(variant)}.root")
         args = [writer, path] + [v for v in variant if v != "small"]
         subprocess.run(args, check=True)

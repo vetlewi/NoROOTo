@@ -1,5 +1,6 @@
 // Writes a sample file for test/python/validate_uproot.py to check.
-// Usage: write_sample <output.root> [big] [none]
+// Usage: write_sample <output.root> [big] [none|zstd]
+//        write_sample --has-zstd
 
 #include <noroot/NoROOTo.h>
 
@@ -9,8 +10,12 @@
 int main(int argc, char **argv)
 {
     if (argc < 2) {
-        std::cerr << "usage: " << argv[0] << " <output.root> [big] [none]\n";
+        std::cerr << "usage: " << argv[0] << " <output.root> [big] [none|zstd]\n";
         return 2;
+    }
+    if (std::string(argv[1]) == "--has-zstd") {
+        std::cout << (noroot::Compression::Available(noroot::Compression::Algorithm::kZSTD) ? "yes" : "no") << "\n";
+        return 0;
     }
     noroot::FileOptions options;
     options.title = "NoROOTo sample";
@@ -20,6 +25,8 @@ int main(int argc, char **argv)
             options.force_64bit = true;
         else if (arg == "none")
             options.compression = noroot::Compression::None();
+        else if (arg == "zstd")
+            options.compression = noroot::Compression::ZSTD();
     }
     noroot::File file(argv[1], options);
 

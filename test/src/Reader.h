@@ -14,6 +14,9 @@
 #ifdef NOROOT_TEST_HAVE_ZLIB
 #include <zlib.h>
 #endif
+#ifdef NOROOT_TEST_HAVE_ZSTD
+#include <zstd.h>
+#endif
 
 namespace reader {
 
@@ -192,19 +195,31 @@ public:
         const std::size_t end = static_cast<std::size_t>(key.seek + key.nbytes);
         std::size_t written = 0;
         while (in < end) {
-            if (data.at(in) != 'Z' || data.at(in + 1) != 'L' || data.at(in + 2) != 8)
-                throw std::runtime_error("unknown compression block");
-            const std::size_t c = data[in + 3] | (data[in + 4] << 8) | (data[in + 5] << 16);
-            const std::size_t u = data[in + 6] | (data[in + 7] << 8) | (data[in + 8] << 16);
+            const std::size_t c = data.at(in + 3) | (data.at(in + 4) << 8) | (data.at(in + 5) << 16);
+            const std::size_t u = data.at(in + 6) | (data.at(in + 7) << 8) | (data.at(in + 8) << 16);
             if (written + u > out.size() || in + 9 + c > end)
                 throw std::runtime_error("compression block out of range");
+            const std::string tag{static_cast<char>(data[in]), static_cast<char>(data[in + 1])};
+            if (tag == "ZL" && data[in + 2] == 8) {
 #ifdef NOROOT_TEST_HAVE_ZLIB
-            uLongf n = static_cast<uLongf>(u);
-            if (uncompress(out.data() + written, &n, data.data() + in + 9, static_cast<uLong>(c)) != Z_OK || n != u)
-                throw std::runtime_error("zlib block does not decompress");
+                uLongf n = static_cast<uLongf>(u);
+                if (uncompress(out.data() + written, &n, data.data() + in + 9, static_cast<uLong>(c)) != Z_OK || n != u)
+                    throw std::runtime_error("zlib block does not decompress");
 #else
-            throw std::runtime_error("test built without zlib");
+                throw std::runtime_error("test built without zlib");
 #endif
+            } else if (tag == "ZS" && data[in + 2] == 1) {
+#ifdef NOROOT_TEST_HAVE_ZSTD
+                const std::size_t n = ZSTD_decompress(out.data() + written, u, data.data() + in + 9, c);
+                if (ZSTD_isError(n) || n != u)
+                    throw std::runtime_error("zstd block does not decompress");
+#else
+                throw std::runtime_error("test built without zstd");
+#endif
+            } else {
+                throw std::runtime_error("unknown compression block");
+            }
+            last_tag = tag;
             ++blocks_read;
             written += u;
             in += 9 + c;
@@ -216,6 +231,8 @@ public:
 
     //! Number of compressed blocks decoded by Payload() so far.
     mutable int blocks_read = 0;
+    //! Algorithm tag ("ZL", "ZS") of the last block decoded.
+    mutable std::string last_tag;
 };
 
 } // namespace reader

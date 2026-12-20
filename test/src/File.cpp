@@ -220,11 +220,31 @@ TEST_CASE("Invalid compression settings are rejected")
     }
 }
 
-#ifdef NOROOT_TEST_HAVE_ZLIB
-TEST_CASE("zlib compression")
+namespace {
+
+// The algorithms this build can both write and (in the test reader) read back.
+std::vector<noroot::Compression> TestedCompressions()
 {
-    if (!noroot::Compression::Available(noroot::Compression::Algorithm::kZLIB))
-        return; // installed NoROOTo built without zlib
+    std::vector<noroot::Compression> out;
+#ifdef NOROOT_TEST_HAVE_ZLIB
+    if (noroot::Compression::Available(noroot::Compression::Algorithm::kZLIB)) {
+        out.push_back(noroot::Compression::ZLIB(1));
+        out.push_back(noroot::Compression::ZLIB(9));
+    }
+#endif
+#ifdef NOROOT_TEST_HAVE_ZSTD
+    if (noroot::Compression::Available(noroot::Compression::Algorithm::kZSTD)) {
+        out.push_back(noroot::Compression::ZSTD(5));
+        out.push_back(noroot::Compression::ZSTD(19));
+    }
+#endif
+    return out;
+}
+
+} // namespace
+
+TEST_CASE("Compression")
+{
     TempFile tmp;
 
     noroot::TH1D sparse("sparse", "mostly empty", {10000, 0., 1.});
@@ -239,13 +259,14 @@ TEST_CASE("zlib compression")
     for (std::size_t i = 0; i < large.Contents().size(); i += 3)
         large.Contents()[i] = static_cast<float>(i % 97);
 
-    for (const bool big : {false, true}) {
-        CAPTURE(big);
-        for (const int level : {1, 9}) {
-            CAPTURE(level);
+    for (const auto &compression : TestedCompressions()) {
+        CAPTURE(compression.Settings());
+        const std::string tag = compression.algorithm == noroot::Compression::Algorithm::kZLIB ? "ZL" : "ZS";
+        for (const bool big : {false, true}) {
+            CAPTURE(big);
             {
                 noroot::FileOptions options;
-                options.compression = noroot::Compression::ZLIB(level);
+                options.compression = compression;
                 options.force_64bit = big;
                 noroot::File file(tmp.path.string(), options);
                 file.Write(sparse);
@@ -254,13 +275,14 @@ TEST_CASE("zlib compression")
                 file.Mkdir("d").Write(large);
             }
             reader::File f(tmp.path);
-            CheckLayout(f, big, 100 + level);
+            CheckLayout(f, big, compression.Settings());
 
             const auto keys = f.Keys(f.TopDirectory());
             REQUIRE(keys.size() == 4);
             CHECK(f.Compressed(keys[0]));
             CHECK(keys[0].nbytes - keys[0].keylen < keys[0].objlen / 10);
             CHECK(f.Payload(keys[0]) == Serialize(sparse));
+            CHECK(f.last_tag == tag);
             CHECK(f.Payload(keys[1]) == Serialize(tiny));
             // Random doubles hardly shrink, but the TH1 header does; either way the object must survive.
             CHECK(f.Payload(keys[2]) == Serialize(noise));
@@ -280,6 +302,7 @@ TEST_CASE("zlib compression")
     }
 }
 
+#ifdef NOROOT_TEST_HAVE_ZLIB
 TEST_CASE("Objects that do not shrink are stored as they are")
 {
     // An object whose serialized form is random bytes.
@@ -317,3 +340,27 @@ TEST_CASE("Objects that do not shrink are stored as they are")
     CHECK_FALSE(f.Compressed(keys[1])); // 256 bytes: too small to compress, as in ROOT
 }
 #endif
+
+TEST_CASE("Compression settings as ROOT numbers them")
+{
+    using A = noroot::Compression::Algorithm;
+    CHECK(noroot::Compression::FromSettings(0).algorithm == A::kNone);
+    CHECK(noroot::Compression::FromSettings(0).Settings() == 0);
+    CHECK(noroot::Compression::FromSettings(101).algorithm == A::kZLIB);
+    CHECK(noroot::Compression::FromSettings(101).level == 1);
+    CHECK(noroot::Compression::FromSettings(6).Settings() == 106);
+    CHECK(noroot::Compression::FromSettings(505).algorithm == A::kZSTD);
+    CHECK(noroot::Compression::FromSettings(505).level == 5);
+    CHECK(noroot::Compression::ZSTD().Settings() == 505);
+    CHECK(noroot::Compression::FromSettings(100).Settings() == 0); // level 0: uncompressed
+    CHECK_THROWS_AS(noroot::Compression::FromSettings(207), std::invalid_argument); // LZMA
+    CHECK_THROWS_AS(noroot::Compression::FromSettings(404), std::invalid_argument); // LZ4
+    CHECK_THROWS_AS(noroot::Compression::FromSettings(-1), std::invalid_argument);
+    if (noroot::Compression::Available(A::kZLIB))
+        CHECK(noroot::Compression::Default().Settings() == 101);
+
+    TempFile tmp;
+    noroot::FileOptions options;
+    options.compression = noroot::Compression::ZSTD(23);
+    CHECK_THROWS_AS(noroot::File(tmp.path.string(), options), std::invalid_argument);
+}
