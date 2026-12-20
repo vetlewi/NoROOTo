@@ -4,6 +4,7 @@
 
 #include "GoldenData.h"
 
+#include <limits>
 #include <stdexcept>
 
 namespace {
@@ -42,7 +43,9 @@ TEST_CASE("Bins are laid out as in ROOT")
 TEST_CASE("Invalid histograms are rejected")
 {
     CHECK_THROWS_AS(noroot::TH1D("h", "", {0, 0., 1.}), std::invalid_argument);
-    CHECK_THROWS_AS(noroot::TH1D("h", "", {5, 1., 1.}), std::invalid_argument);
+    CHECK_NOTHROW(noroot::TH1D("h", "", {5, 1., 1.})); // ROOT accepts it too
+    CHECK_THROWS_AS(noroot::TH1D("h", "", {5, 0., std::numeric_limits<double>::infinity()}), std::invalid_argument);
+    CHECK_THROWS_AS(noroot::TH1D("h", "", {5, std::numeric_limits<double>::quiet_NaN(), 1.}), std::invalid_argument);
     CHECK_THROWS_AS(noroot::Axis(std::vector<double>{1.}), std::invalid_argument);
     CHECK_THROWS_AS(noroot::TH1D("h", "", noroot::Axis(std::vector<double>{0., 2., 1.})), std::invalid_argument);
 

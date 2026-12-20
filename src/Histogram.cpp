@@ -4,6 +4,7 @@
 
 #include "Streamers.h"
 
+#include <cmath>
 #include <limits>
 #include <stdexcept>
 #include <utility>
@@ -73,8 +74,10 @@ void CheckAxis(const Axis &axis, const char *which)
     if (axis.nbins < 1)
         throw std::invalid_argument(where + "needs at least one bin");
     if (axis.edges.empty()) {
-        if (!(axis.min < axis.max))
-            throw std::invalid_argument(where + "lower edge must be below upper edge");
+        // ROOT accepts min >= max (its histograms then set the range when filled),
+        // and writes such an axis as it is.
+        if (!std::isfinite(axis.min) || !std::isfinite(axis.max))
+            throw std::invalid_argument(where + "edges must be finite");
         return;
     }
     if (axis.edges.size() != static_cast<std::size_t>(axis.nbins) + 1)
