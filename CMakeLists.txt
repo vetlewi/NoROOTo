@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.15)
-project(NoROOTo VERSION 0.2.0 LANGUAGES CXX)
+project(NoROOTo VERSION 0.3.0 LANGUAGES CXX)
 
 option(NOROOTO_ENABLE_ZLIB "Support zlib compression (needs zlib)" ON)
 option(NOROOTO_ENABLE_ZSTD "Support zstd compression if zstd is found" ON)
