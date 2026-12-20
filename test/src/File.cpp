@@ -33,14 +33,14 @@ std::vector<std::uint8_t> Serialize(const noroot::Object &object)
     return b.Data();
 }
 
-void CheckLayout(const reader::File &f, bool big)
+void CheckLayout(const reader::File &f, bool big, int compress = noroot::Compression::Default().Settings())
 {
     const auto h = f.ReadHeader();
     CHECK(h.begin == 100);
     CHECK(h.end == static_cast<std::int64_t>(f.data.size()));
     CHECK(h.version == (big ? 1062400 : 62400));
     CHECK(h.units == (big ? 8 : 4));
-    CHECK(h.compress == 0);
+    CHECK(h.compress == compress);
     CHECK(h.nfree == 1);
 
     const auto info = f.ReadKey(static_cast<std::size_t>(h.seek_info));
@@ -129,13 +129,13 @@ TEST_CASE("StreamerInfo lists exactly the classes needed")
     }
     reader::File f(tmp.path);
     const auto h = f.ReadHeader();
-    std::size_t p = 0;
-    f.ReadKey(static_cast<std::size_t>(h.seek_info), &p);
+    const auto list = f.Payload(f.ReadKey(static_cast<std::size_t>(h.seek_info)));
     // TList: byte count (4), version (2), TObject (10), name (1), size (4)
-    CHECK(f.I16(p + 4) == 5);
+    REQUIRE(list.size() > 21);
+    CHECK(((list[4] << 8) | list[5]) == 5);
     // TH1D, TH1, TNamed, TObject, TString, TAttLine, TAttFill, TAttMarker,
     // TAxis, TAttAxis, THashList, TList, TSeqCollection, TCollection
-    CHECK(f.I32(p + 17) == 14);
+    CHECK(((list[17] << 24) | (list[18] << 16) | (list[19] << 8) | list[20]) == 14);
 }
 
 TEST_CASE("Writing a name twice adds a cycle")
@@ -188,3 +188,132 @@ TEST_CASE("Misuse is reported")
 
     CHECK_THROWS_AS(noroot::File("/nonexistent-directory/x.root"), std::runtime_error);
 }
+
+TEST_CASE("Uncompressed files")
+{
+    TempFile tmp;
+    noroot::TH1D h("h", "", {1000, 0., 1.});
+    {
+        noroot::FileOptions options;
+        options.compression = noroot::Compression::None();
+        noroot::File file(tmp.path.string(), options);
+        file.Write(h);
+    }
+    reader::File f(tmp.path);
+    CheckLayout(f, false, 0);
+    const auto keys = f.Keys(f.TopDirectory());
+    REQUIRE(keys.size() == 1);
+    CHECK_FALSE(f.Compressed(keys[0]));
+    CHECK(f.Payload(keys[0]) == Serialize(h));
+}
+
+TEST_CASE("Invalid compression settings are rejected")
+{
+    TempFile tmp;
+    noroot::FileOptions options;
+    options.compression = noroot::Compression::ZLIB(10);
+    if (noroot::Compression::Available(noroot::Compression::Algorithm::kZLIB)) {
+        CHECK_THROWS_AS(noroot::File(tmp.path.string(), options), std::invalid_argument);
+    } else {
+        options.compression.level = 1;
+        CHECK_THROWS_AS(noroot::File(tmp.path.string(), options), std::invalid_argument);
+    }
+}
+
+#ifdef NOROOT_TEST_HAVE_ZLIB
+TEST_CASE("zlib compression")
+{
+    if (!noroot::Compression::Available(noroot::Compression::Algorithm::kZLIB))
+        return; // installed NoROOTio built without zlib
+    TempFile tmp;
+
+    noroot::TH1D sparse("sparse", "mostly empty", {10000, 0., 1.});
+    sparse.At(10) = 3.;
+    noroot::TH1D tiny("tiny", "", {1, 0., 1.});
+    noroot::TH1D noise("noise", "", {1000, 0., 1.});
+    std::mt19937_64 rng(1);
+    for (auto &v : noise.Contents())
+        v = std::uniform_real_distribution<double>(0., 1.)(rng);
+    // Over 16 MiB, so it needs two blocks.
+    noroot::TH1F large("large", "", {5000000, 0., 1.});
+    for (std::size_t i = 0; i < large.Contents().size(); i += 3)
+        large.Contents()[i] = static_cast<float>(i % 97);
+
+    for (const bool big : {false, true}) {
+        CAPTURE(big);
+        for (const int level : {1, 9}) {
+            CAPTURE(level);
+            {
+                noroot::FileOptions options;
+                options.compression = noroot::Compression::ZLIB(level);
+                options.force_64bit = big;
+                noroot::File file(tmp.path.string(), options);
+                file.Write(sparse);
+                file.Write(tiny);
+                file.Write(noise);
+                file.Mkdir("d").Write(large);
+            }
+            reader::File f(tmp.path);
+            CheckLayout(f, big, 100 + level);
+
+            const auto keys = f.Keys(f.TopDirectory());
+            REQUIRE(keys.size() == 4);
+            CHECK(f.Compressed(keys[0]));
+            CHECK(keys[0].nbytes - keys[0].keylen < keys[0].objlen / 10);
+            CHECK(f.Payload(keys[0]) == Serialize(sparse));
+            CHECK(f.Payload(keys[1]) == Serialize(tiny));
+            // Random doubles hardly shrink, but the TH1 header does; either way the object must survive.
+            CHECK(f.Payload(keys[2]) == Serialize(noise));
+
+            const auto d = f.Keys(f.Subdirectory(keys[3]));
+            REQUIRE(d.size() == 1);
+            CHECK(f.Compressed(d[0]));
+            f.blocks_read = 0;
+            CHECK(f.Payload(d[0]) == Serialize(large));
+            CHECK(f.blocks_read == 2);
+
+            // Records ROOT never compresses stay uncompressed.
+            const auto free = f.ReadKey(static_cast<std::size_t>(f.ReadHeader().seek_free));
+            CHECK_FALSE(f.Compressed(free));
+            CHECK(f.Compressed(f.ReadKey(static_cast<std::size_t>(f.ReadHeader().seek_info))));
+        }
+    }
+}
+
+TEST_CASE("Objects that do not shrink are stored as they are")
+{
+    // An object whose serialized form is random bytes.
+    struct Random : noroot::Object {
+        std::string ClassName() const override { return "TH1D"; }
+        std::string GetName() const override { return "r"; }
+        std::string GetTitle() const override { return ""; }
+        void Stream(noroot::Buffer &b) const override
+        {
+            std::mt19937 rng(7);
+            for (int i = 0; i < 5000; ++i)
+                b.WriteU8(static_cast<std::uint8_t>(rng()));
+        }
+    };
+    if (!noroot::Compression::Available(noroot::Compression::Algorithm::kZLIB))
+        return;
+    struct Small : Random {
+        void Stream(noroot::Buffer &b) const override
+        {
+            for (int i = 0; i < 256; ++i)
+                b.WriteU8(0);
+        }
+    };
+    TempFile tmp;
+    {
+        noroot::File file(tmp.path.string(), {"", false, noroot::Compression::ZLIB(9)});
+        file.Write(Random());
+        file.Write(Small());
+    }
+    reader::File f(tmp.path);
+    const auto keys = f.Keys(f.TopDirectory());
+    REQUIRE(keys.size() == 2);
+    CHECK_FALSE(f.Compressed(keys[0]));
+    CHECK(keys[0].objlen == 5000);
+    CHECK_FALSE(f.Compressed(keys[1])); // 256 bytes: too small to compress, as in ROOT
+}
+#endif

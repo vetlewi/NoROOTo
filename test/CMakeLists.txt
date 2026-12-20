@@ -21,6 +21,13 @@ add_executable(${PROJECT_NAME}
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Histogram.cpp
 )
 target_link_libraries(${PROJECT_NAME} doctest::doctest NoROOTio::NoROOTio)
+
+# The test reader decompresses with zlib, when NoROOTio was built with it.
+find_package(ZLIB)
+if(ZLIB_FOUND)
+    target_link_libraries(${PROJECT_NAME} ZLIB::ZLIB)
+    target_compile_definitions(${PROJECT_NAME} PRIVATE NOROOT_TEST_HAVE_ZLIB)
+endif()
 set_target_properties(${PROJECT_NAME} PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
 
 add_executable(write_sample ${CMAKE_CURRENT_SOURCE_DIR}/src/write_sample.cpp)

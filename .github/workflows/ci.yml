@@ -18,6 +18,11 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
+        zlib: [ON]
+        include:
+          - os: ubuntu-latest
+            zlib: OFF
+    name: ${{ matrix.os }} (zlib ${{ matrix.zlib }})
     runs-on: ${{ matrix.os }}
 
     steps:
@@ -28,6 +33,10 @@ jobs:
           path: "**/cpm_modules"
           key: ${{ matrix.os }}-cpm-modules-${{ hashFiles('**/CMakeLists.txt', '**/*.cmake') }}
 
+      - name: install zlib
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y zlib1g-dev
+
       - uses: actions/setup-python@v6
         with:
           python-version: "3.x"
@@ -36,7 +45,7 @@ jobs:
         run: python -m pip install uproot numpy
 
       - name: configure
-        run: cmake -Stest -Bbuild -DCMAKE_BUILD_TYPE=Debug -DPython3_EXECUTABLE=$(which python)
+        run: cmake -Stest -Bbuild -DCMAKE_BUILD_TYPE=Debug -DNOROOTIO_ENABLE_ZLIB=${{ matrix.zlib }} -DPython3_EXECUTABLE=$(which python)
 
       - name: build
         run: cmake --build build -j4

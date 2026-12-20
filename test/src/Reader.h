@@ -11,6 +11,10 @@
 #include <string>
 #include <vector>
 
+#ifdef NOROOT_TEST_HAVE_ZLIB
+#include <zlib.h>
+#endif
+
 namespace reader {
 
 struct Key {
@@ -174,11 +178,44 @@ public:
         return ReadDirectory(static_cast<std::size_t>(key.seek + key.keylen));
     }
 
+    bool Compressed(const Key &key) const { return key.nbytes - key.keylen != key.objlen; }
+
+    //! The object's bytes, decompressed if needed.
     std::vector<std::uint8_t> Payload(const Key &key) const
     {
         const auto start = data.begin() + key.seek + key.keylen;
-        return {start, start + key.objlen};
+        if (!Compressed(key))
+            return {start, start + key.objlen};
+
+        std::vector<std::uint8_t> out(static_cast<std::size_t>(key.objlen));
+        std::size_t in = static_cast<std::size_t>(key.seek + key.keylen);
+        const std::size_t end = static_cast<std::size_t>(key.seek + key.nbytes);
+        std::size_t written = 0;
+        while (in < end) {
+            if (data.at(in) != 'Z' || data.at(in + 1) != 'L' || data.at(in + 2) != 8)
+                throw std::runtime_error("unknown compression block");
+            const std::size_t c = data[in + 3] | (data[in + 4] << 8) | (data[in + 5] << 16);
+            const std::size_t u = data[in + 6] | (data[in + 7] << 8) | (data[in + 8] << 16);
+            if (written + u > out.size() || in + 9 + c > end)
+                throw std::runtime_error("compression block out of range");
+#ifdef NOROOT_TEST_HAVE_ZLIB
+            uLongf n = static_cast<uLongf>(u);
+            if (uncompress(out.data() + written, &n, data.data() + in + 9, static_cast<uLong>(c)) != Z_OK || n != u)
+                throw std::runtime_error("zlib block does not decompress");
+#else
+            throw std::runtime_error("test built without zlib");
+#endif
+            ++blocks_read;
+            written += u;
+            in += 9 + c;
+        }
+        if (written != out.size())
+            throw std::runtime_error("compressed blocks do not add up to the object length");
+        return out;
     }
+
+    //! Number of compressed blocks decoded by Payload() so far.
+    mutable int blocks_read = 0;
 };
 
 } // namespace reader

@@ -3,6 +3,7 @@
 #include "noroot/Buffer.h"
 #include "noroot/Object.h"
 
+#include "Compress.h"
 #include "StreamerInfoData.h"
 
 #include <algorithm>
@@ -52,6 +53,13 @@ std::array<std::uint8_t, 16> MakeUUID()
     uuid[6] = static_cast<std::uint8_t>((uuid[6] & 0x0F) | 0x40); // version 4
     uuid[8] = static_cast<std::uint8_t>((uuid[8] & 0x3F) | 0x80); // RFC 4122 variant
     return uuid;
+}
+
+// fNbytes of a serialized key header: key plus stored (possibly compressed) payload.
+std::int32_t KeyNbytes(const std::vector<std::uint8_t> &header)
+{
+    return static_cast<std::int32_t>((std::uint32_t(header[0]) << 24) | (std::uint32_t(header[1]) << 16) |
+                                     (std::uint32_t(header[2]) << 8) | std::uint32_t(header[3]));
 }
 
 std::size_t StringSize(const std::string &s) { return (s.size() < 255 ? 1 : 5) + s.size(); }
@@ -136,7 +144,7 @@ void Directory::Write(const Object &object)
             throw std::length_error("noroot: too many cycles of '" + key.name + "'");
         key.cycle = ++it->second;
     }
-    key_headers_.push_back(file_.AppendKey(key, payload));
+    key_headers_.push_back(file_.AppendKey(key, payload, nullptr, true));
 }
 
 // ########################################################################
@@ -144,6 +152,7 @@ void Directory::Write(const Object &object)
 File::File(const std::string &path, FileOptions options)
     : path_(path), options_(std::move(options)), uuid_(MakeUUID())
 {
+    detail::CheckCompression(options_.compression);
     stream_.open(path_, std::ios::in | std::ios::out | std::ios::trunc | std::ios::binary);
     if (!stream_)
         throw std::runtime_error("noroot::File: cannot create '" + path_ + "'");
@@ -213,17 +222,23 @@ std::vector<std::uint8_t> File::MakeKeyHeader(const Key &key, std::int64_t seek_
     return b.Data();
 }
 
-std::vector<std::uint8_t> File::AppendKey(const Key &key, const Buffer &payload, std::int64_t *seek_key)
+std::vector<std::uint8_t> File::AppendKey(const Key &key, const Buffer &payload, std::int64_t *seek_key, bool compress)
 {
     // TKey sizes are 32-bit; ROOT itself cannot write a larger object in one key.
     if (payload.Size() > static_cast<std::size_t>(INT32_MAX) - 1024)
         throw std::length_error("noroot: object '" + key.name + "' is too large for a ROOT key");
-    const auto size = static_cast<std::int32_t>(payload.Size());
+    std::vector<std::uint8_t> compressed;
+    if (compress)
+        compressed = detail::CompressObject(payload.Data().data(), payload.Size(), options_.compression);
+    const std::uint8_t *data = compressed.empty() ? payload.Data().data() : compressed.data();
+    const std::size_t stored = compressed.empty() ? payload.Size() : compressed.size();
+
     const std::int64_t position = end_;
-    auto header = MakeKeyHeader(key, position, size, size);
+    auto header = MakeKeyHeader(key, position, static_cast<std::int32_t>(payload.Size()),
+                                static_cast<std::int32_t>(stored));
     WriteAt(position, header.data(), header.size());
-    WriteAt(position + static_cast<std::int64_t>(header.size()), payload.Data().data(), payload.Size());
-    end_ = position + static_cast<std::int64_t>(header.size() + payload.Size());
+    WriteAt(position + static_cast<std::int64_t>(header.size()), data, stored);
+    end_ = position + static_cast<std::int64_t>(header.size() + stored);
     if (seek_key != nullptr)
         *seek_key = position;
     return header;
@@ -342,8 +357,8 @@ void File::WriteStreamerInfo()
     key.name = "StreamerInfo";
     key.title = "Doubly linked list";
     key.seek_pdir = root_->seek_dir_;
-    const auto header = AppendKey(key, payload, &seek_info_);
-    nbytes_info_ = static_cast<std::int32_t>(header.size() + payload.Size());
+    const auto header = AppendKey(key, payload, &seek_info_, true);
+    nbytes_info_ = KeyNbytes(header);
 }
 
 void File::WriteFreeSegments()
@@ -396,7 +411,7 @@ void File::WriteHeader()
     b.WriteI32(1); // nfree
     b.WriteI32(root_->nbytes_name_);
     b.WriteU8(big ? 8 : 4); // fUnits
-    b.WriteI32(0);          // fCompress: uncompressed
+    b.WriteI32(options_.compression.Settings()); // fCompress
     if (big)
         b.WriteI64(seek_info_);
     else

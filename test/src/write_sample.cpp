@@ -1,5 +1,5 @@
 // Writes a sample file for test/python/validate_uproot.py to check.
-// Usage: write_sample <output.root> [big]
+// Usage: write_sample <output.root> [big] [none]
 
 #include <noroot/NoROOTio.h>
 
@@ -9,12 +9,18 @@
 int main(int argc, char **argv)
 {
     if (argc < 2) {
-        std::cerr << "usage: " << argv[0] << " <output.root> [big]\n";
+        std::cerr << "usage: " << argv[0] << " <output.root> [big] [none]\n";
         return 2;
     }
     noroot::FileOptions options;
     options.title = "NoROOTio sample";
-    options.force_64bit = argc > 2 && std::string(argv[2]) == "big";
+    for (int i = 2; i < argc; ++i) {
+        const std::string arg = argv[i];
+        if (arg == "big")
+            options.force_64bit = true;
+        else if (arg == "none")
+            options.compression = noroot::Compression::None();
+    }
     noroot::File file(argv[1], options);
 
     noroot::TH1D h1("h1", "one dimension", {10, 0., 10., "x [keV]"});
@@ -41,6 +47,12 @@ int main(int argc, char **argv)
     for (std::size_t i = 0; i < h3.Contents().size(); ++i)
         h3.Contents()[i] = static_cast<double>(i);
     file.Mkdir("matrices").Write(h3);
+
+    // Over 16 MiB uncompressed: stored in several compressed blocks.
+    noroot::TH2D large("large", "large", {3000, 0., 3000.}, {1000, 0., 1000.});
+    for (int x = 0; x < 3002; x += 7)
+        large.At(x, x % 1002) = x;
+    file.Mkdir("matrices").Write(large);
 
     file.Close();
     return 0;

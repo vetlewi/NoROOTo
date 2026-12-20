@@ -1,5 +1,7 @@
 cmake_minimum_required(VERSION 3.15)
-project(NoROOTio VERSION 0.1.0 LANGUAGES CXX)
+project(NoROOTio VERSION 0.2.0 LANGUAGES CXX)
+
+option(NOROOTIO_ENABLE_ZLIB "Support zlib compression (needs zlib)" ON)
 
 include(cmake/CPM.cmake)
 
@@ -10,6 +12,7 @@ CPMAddPackage(NAME PackageProject.cmake SOURCE_DIR ${CMAKE_CURRENT_LIST_DIR}/cma
 
 add_library(NoROOTio
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Buffer.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Compress.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/File.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Histogram.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/StreamerInfoData.cpp
@@ -26,6 +29,14 @@ target_include_directories(NoROOTio
         ${PROJECT_SOURCE_DIR}/src
 )
 
+set(NOROOTIO_DEPENDENCIES "")
+if(NOROOTIO_ENABLE_ZLIB)
+    find_package(ZLIB REQUIRED)
+    target_link_libraries(NoROOTio PRIVATE ZLIB::ZLIB)
+    target_compile_definitions(NoROOTio PRIVATE NOROOTIO_HAVE_ZLIB)
+    set(NOROOTIO_DEPENDENCIES "ZLIB")
+endif()
+
 # ---- Install ----
 
 packageProject(
@@ -37,4 +48,5 @@ packageProject(
     INCLUDE_DESTINATION include/${PROJECT_NAME}-${PROJECT_VERSION}
     VERSION_HEADER "noroot/version.h"
     COMPATIBILITY SameMajorVersion
+    DEPENDENCIES "${NOROOTIO_DEPENDENCIES}"
 )

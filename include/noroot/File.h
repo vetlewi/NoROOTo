@@ -6,6 +6,8 @@
 #ifndef NOROOT_FILE_H
 #define NOROOT_FILE_H
 
+#include "noroot/Compression.h"
+
 #include <array>
 #include <cstdint>
 #include <fstream>
@@ -27,6 +29,8 @@ struct FileOptions {
     //! Write every record in ROOT's 64-bit ("big file") format, even below 2 GB.
     /*! Files of 2 GB and more switch to it automatically; this is mainly for tests. */
     bool force_64bit = false;
+    //! How objects are compressed. Directory records and key lists are never compressed.
+    Compression compression = Compression::Default();
 };
 
 //! A directory in a ROOT file (TDirectory). Owned by its File.
@@ -68,7 +72,7 @@ private:
 /*!
  * Objects are written as they are passed to Write(); directories, the list of
  * keys and the StreamerInfo record are completed by Close(), which the
- * destructor calls if needed. Files are uncompressed.
+ * destructor calls if needed. Objects are compressed as FileOptions::compression says.
  */
 class File {
 public:
@@ -104,7 +108,9 @@ private:
     };
 
     // Append a key with its payload at the end of the file; returns the serialized key header.
-    std::vector<std::uint8_t> AppendKey(const Key &key, const Buffer &payload, std::int64_t *seek_key = nullptr);
+    // With compress, the payload is compressed when that is worthwhile.
+    std::vector<std::uint8_t> AppendKey(const Key &key, const Buffer &payload, std::int64_t *seek_key = nullptr,
+                                        bool compress = false);
     std::vector<std::uint8_t> MakeKeyHeader(const Key &key, std::int64_t seek_key, std::int32_t objlen,
                                             std::int32_t nbytes_payload) const;
     void WriteAt(std::int64_t position, const std::uint8_t *data, std::size_t size);

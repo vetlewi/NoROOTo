@@ -3,7 +3,8 @@
 Write [ROOT](https://root.cern) files from C++ without ROOT.
 
 NoROOTio writes files that ROOT and [uproot](https://github.com/scikit-hep/uproot5)
-read like any file ROOT wrote itself. Its only dependency is a C++17 compiler.
+read like any file ROOT wrote itself. It needs a C++17 compiler and, for
+compression, zlib (build with `-DNOROOTIO_ENABLE_ZLIB=OFF` to do without).
 
 Supported today:
 
@@ -12,8 +13,9 @@ Supported today:
   axis titles and drawing attributes
 - nested directories, and several cycles of the same name
 - files larger than 2 GB (ROOT's 64-bit records are used where needed)
+- zlib compression, on by default at level 1 (ROOT's setting 101)
 
-Not yet: compression (files are written uncompressed), `TTree`, reading files.
+Not yet: other compression algorithms (zstd, LZ4, LZMA), `TTree`, reading files.
 
 ## Example
 
@@ -36,6 +38,17 @@ int main()
     file.Close();          // the destructor also closes
 }
 ```
+
+## Compression
+
+```cpp
+noroot::FileOptions options;
+options.compression = noroot::Compression::ZLIB(6);    // or Compression::None()
+noroot::File file("spectra.root", options);
+```
+
+As in ROOT, objects of 256 bytes or less, and objects that would not shrink,
+are stored uncompressed, and objects over 16 MiB are compressed in blocks.
 
 ## Use with CMake
 
