@@ -4,6 +4,8 @@
 
 #include <noroot/NoROOTo.h>
 
+#include <array>
+#include <cstdint>
 #include <iostream>
 #include <string>
 
@@ -60,6 +62,40 @@ int main(int argc, char **argv)
     for (int x = 0; x < 3002; x += 7)
         large.At(x, x % 1002) = x;
     file.Mkdir("matrices").Write(large);
+
+    // A tree of many baskets, with variable-size arrays and strings.
+    auto &tree = file.Mkdir("trees").MakeTree("events", "Events");
+    int mult = 0;
+    double energy[8];
+    std::uint16_t qdc[8][2];
+    std::int64_t timestamp = 0;
+    bool flag = false;
+    std::string label;
+    std::array<float, 3> fixed{};
+    tree.Branch("mult", &mult);
+    tree.Branch("energy", energy, "energy[mult]/D");
+    tree.Branch("qdc", qdc, "qdc[mult][2]/s");
+    tree.Branch("timestamp", &timestamp);
+    tree.Branch("flag", &flag);
+    tree.Branch("label", &label);
+    tree.Branch("fixed", &fixed);
+    for (int i = 0; i < 100000; ++i) {
+        mult = i % 8;
+        for (int j = 0; j < mult; ++j) {
+            energy[j] = i + 0.5 * j;
+            qdc[j][0] = static_cast<std::uint16_t>(i + j);
+            qdc[j][1] = static_cast<std::uint16_t>(j);
+        }
+        timestamp = 1000000000000LL + 10 * i;
+        flag = i % 3 == 0;
+        label = "event " + std::to_string(i);
+        fixed = {static_cast<float>(i), -1.f * static_cast<float>(i), 0.5f};
+        tree.Fill();
+    }
+
+    auto &ntuple = file.MakeNtuple("ntuple", "An ntuple", "x:y");
+    for (int i = 0; i < 1000; ++i)
+        ntuple.Fill(i, 2 * i);
 
     file.Close();
     return 0;

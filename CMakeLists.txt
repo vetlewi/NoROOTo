@@ -17,6 +17,7 @@ add_library(NoROOTo
     ${CMAKE_CURRENT_SOURCE_DIR}/src/File.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Histogram.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/StreamerInfoData.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Tree.cpp
 )
 add_library(NoROOTo::NoROOTo ALIAS NoROOTo)
 

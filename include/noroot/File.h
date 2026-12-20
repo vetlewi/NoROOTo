@@ -21,6 +21,8 @@ namespace noroot {
 class Buffer;
 class File;
 class Object;
+class TNtuple;
+class TTree;
 
 //! Options for File.
 struct FileOptions {
@@ -38,6 +40,7 @@ class Directory {
 public:
     Directory(const Directory &) = delete;
     Directory &operator=(const Directory &) = delete;
+    ~Directory();
 
     [[nodiscard]] const std::string &GetName() const { return name_; }
     [[nodiscard]] const std::string &GetTitle() const { return title_; }
@@ -50,10 +53,24 @@ public:
     /*! Writing the same name again adds a new cycle, as ROOT does. */
     void Write(const Object &object);
 
+    //! Create a tree in this directory. The directory owns it.
+    /*!
+     * The tree is written when the file closes, or earlier with TTree::Write().
+     * \throws std::invalid_argument if the directory already has a tree of that name.
+     */
+    TTree &MakeTree(const std::string &name, const std::string &title = "");
+
+    //! Create an ntuple of float columns, e.g. varlist "x:y:z". The directory owns it.
+    TNtuple &MakeNtuple(const std::string &name, const std::string &title, const std::string &varlist);
+
 private:
     friend class File;
+    friend class TTree;
 
     Directory(File &file, Directory *parent, std::string name, std::string title);
+
+    void WriteObject(const Object &object);
+    void CheckTreeName(const std::string &name) const;
 
     File &file_;
     Directory *parent_;
@@ -63,9 +80,12 @@ private:
     std::int32_t nbytes_name_ = 0;   // bytes from seek_dir_ to the directory record
     std::uint32_t created_ = 0;      // TDatime
     std::array<std::uint8_t, 16> uuid_{};
-    std::vector<std::vector<std::uint8_t>> key_headers_; // serialized keys of the contents, in order
+    // Names and serialized keys of the contents. As in ROOT, the newest cycle of
+    // a name comes before the older ones: readers take the first key they find.
+    std::vector<std::pair<std::string, std::vector<std::uint8_t>>> keys_;
     std::vector<std::pair<std::string, std::int16_t>> cycles_;
     std::vector<std::unique_ptr<Directory>> subdirs_;
+    std::vector<std::unique_ptr<TTree>> trees_;
 };
 
 //! A ROOT file opened for writing (like TFile with "RECREATE").
@@ -91,13 +111,23 @@ public:
     //! Write an object in the top directory.
     void Write(const Object &object);
 
-    //! Finish the file. Further writes throw.
+    //! Create a tree in the top directory; see Directory::MakeTree().
+    TTree &MakeTree(const std::string &name, const std::string &title = "") { return root_->MakeTree(name, title); }
+
+    //! Create an ntuple in the top directory; see Directory::MakeNtuple().
+    TNtuple &MakeNtuple(const std::string &name, const std::string &title, const std::string &varlist)
+    {
+        return root_->MakeNtuple(name, title, varlist);
+    }
+
+    //! Write the trees, then finish the file. Further writes throw.
     void Close();
 
     [[nodiscard]] bool IsOpen() const { return open_; }
 
 private:
     friend class Directory;
+    friend class TTree;
 
     struct Key {
         std::string class_name;
@@ -105,14 +135,19 @@ private:
         std::string title;
         std::int16_t cycle = 1;
         std::int64_t seek_pdir = 0;
+        bool big = false; // 64-bit record even in a small file (as ROOT writes baskets)
     };
 
     // Append a key with its payload at the end of the file; returns the serialized key header.
-    // With compress, the payload is compressed when that is worthwhile.
+    // With compress, the payload is compressed when that is worthwhile. extra_header is
+    // appended to the key header and counted in its length (the fields of a TBasket).
     std::vector<std::uint8_t> AppendKey(const Key &key, const Buffer &payload, std::int64_t *seek_key = nullptr,
-                                        bool compress = false);
+                                        bool compress = false, const Buffer *extra_header = nullptr);
     std::vector<std::uint8_t> MakeKeyHeader(const Key &key, std::int64_t seek_key, std::int32_t objlen,
-                                            std::int32_t nbytes_payload) const;
+                                            std::int32_t nbytes_payload, const Buffer *extra_header = nullptr) const;
+    // Length of the header of a key appended next (without extra header).
+    [[nodiscard]] std::size_t NextKeyLength(const Key &key) const;
+    void WriteTrees(Directory &dir);
     void WriteAt(std::int64_t position, const std::uint8_t *data, std::size_t size);
     void CreateDirectoryRecord(Directory &dir);
     void WriteDirectoryRecord(const Directory &dir, std::int64_t seek_keys, std::int32_t nbytes_keys,

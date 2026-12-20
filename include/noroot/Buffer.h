@@ -8,6 +8,8 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <map>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -19,9 +21,12 @@ class Object;
 /*!
  * All numbers are written big-endian. Objects are written with a byte count
  * and version header (see StartObject() / EndObject()). Objects referenced by
- * pointer are always written in full with a new-class tag (WriteObjectAny());
- * back-references are never used, so a serialized object does not depend on
- * where in the file it ends up.
+ * pointer are written with WriteObjectAny(), which, as ROOT does, writes a
+ * class name only the first time and an object only the first time it is
+ * seen; later occurrences refer back to the first one.
+ *
+ * Back-references are offsets from the start of the object's key, so a buffer
+ * that will hold them must be told the key length (the displacement).
  */
 class Buffer {
 public:
@@ -29,6 +34,13 @@ public:
     static constexpr std::uint32_t kByteCountMask = 0x40000000;
     //! Tag announcing a class name in WriteObjectAny().
     static constexpr std::uint32_t kNewClassTag = 0xFFFFFFFF;
+    //! Bit set in a reference to a class already written.
+    static constexpr std::uint32_t kClassMask = 0x80000000;
+    //! Added to buffer offsets in references (ROOT's kMapOffset).
+    static constexpr std::uint32_t kMapOffset = 2;
+
+    //! \param displacement Bytes in front of the buffer in its key (the key length).
+    explicit Buffer(std::size_t displacement = 0) : displacement_(displacement) {}
 
     void WriteBool(bool v) { WriteU8(v ? 1 : 0); }
     void WriteI8(std::int8_t v) { WriteU8(static_cast<std::uint8_t>(v)); }
@@ -62,8 +74,16 @@ public:
     //! Fill in the byte count reserved by StartObject().
     void EndObject(std::size_t start);
 
-    //! Write an object referenced by pointer: null, or new-class tag, class name and the object.
+    //! Write an object referenced by pointer.
+    /*!
+     * Null is written as 0. An object already written to this buffer is written
+     * as a reference to it. Otherwise: byte count, the class (its name the first
+     * time, then a reference), and the object.
+     */
     void WriteObjectAny(const Object *object);
+
+    //! Classes written by WriteObjectAny() so far.
+    [[nodiscard]] std::vector<std::string> ClassesWritten() const;
 
     //! Overwrite four bytes at a position already written.
     void PatchU32(std::size_t position, std::uint32_t v);
@@ -71,10 +91,16 @@ public:
     [[nodiscard]] std::size_t Size() const { return data_.size(); }
     [[nodiscard]] const std::vector<std::uint8_t> &Data() const { return data_; }
     void Reserve(std::size_t n) { data_.reserve(n); }
-    void Clear() { data_.clear(); }
+    //! Forget the contents, and the objects and classes written.
+    void Clear();
 
 private:
+    [[nodiscard]] std::uint32_t Tag(std::size_t position) const;
+
     std::vector<std::uint8_t> data_;
+    std::size_t displacement_ = 0;
+    std::map<std::string, std::uint32_t, std::less<>> classes_; // class name -> tag
+    std::map<const Object *, std::uint32_t> objects_;           // object -> tag
 };
 
 } // namespace noroot

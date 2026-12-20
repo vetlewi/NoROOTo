@@ -12,12 +12,15 @@ Supported today:
 - `TH1`, `TH2` and `TH3` histograms with `double`, `float` or `int32` bins
   (`TH1D`, `TH1F`, `TH1I`, …), fixed or variable bin widths, under- and overflow,
   axis titles and drawing attributes
+- `TTree` and `TNtuple`, filled entry by entry as in ROOT, with branches of
+  numbers, fixed and variable-size arrays (`x[n]/D`, `x[n][8]/i`) and strings
 - nested directories, and several cycles of the same name
 - files larger than 2 GB (ROOT's 64-bit records are used where needed)
 - zlib compression, on by default at level 1 (setting 101, as ROOT's `TFile`),
   and zstd compression (setting 505 and similar), which ROOT reads since 6.20
 
-Not yet: LZ4 and LZMA compression, `TTree`, reading files.
+Not yet: LZ4 and LZMA compression, `std::vector` and class branches in trees,
+reading files.
 
 ## Example
 
@@ -40,6 +43,49 @@ int main()
     file.Close();          // the destructor also closes
 }
 ```
+
+## Trees
+
+A tree belongs to the directory that makes it. Give each branch the address
+of a variable, then call `Fill()` once per entry; the tree is written when the
+file closes.
+
+```cpp
+noroot::File file("events.root");
+auto &tree = file.MakeTree("events", "Events");
+
+int mult = 0;
+double energy[64];
+std::uint16_t qdc[64][8];
+std::int64_t timestamp = 0;
+std::string label;
+
+tree.Branch("mult", &mult);                           // mult/I, from the type
+tree.Branch("timestamp", &timestamp);                 // timestamp/L
+tree.Branch("label", &label);                         // label/C
+tree.Branch("energy", energy, "energy[mult]/D");      // ROOT leaf lists also work
+tree.Branch("qdc", qdc, "qdc[mult][8]/s");
+
+for (/* each event */) {
+    mult = ...;           // the size of energy and qdc in this entry
+    tree.Fill();
+}
+
+auto &ntuple = file.Mkdir("cuts").MakeNtuple("peaks", "Peaks", "x:y:width");
+ntuple.Fill(511.f, 10.f, 1.2f);
+```
+
+A branch holds one leaf, described by a ROOT leaf list `name[dims]/T`, where
+`T` is one of `B b S s I i L l F D O C` (signed and unsigned 8 to 64-bit
+integers, `float`, `double`, `bool`, and C strings). Dimensions are numbers,
+and the first may be the name of an integer leaf added before, which gives the
+number of elements in each entry. The typed `Branch(name, &variable)` works out
+the leaf list for numbers, arrays (`&array`, not `array`), `std::array` and
+`std::string`.
+
+Full baskets are written as the tree fills, so memory use stays small.
+`tree.Write()` writes what is filled so far as a new cycle, readable even if
+the program stops before the file is closed.
 
 ## Compression
 
@@ -67,7 +113,9 @@ or, after installing it, `find_package(NoROOTo)`.
 ## How it works
 
 Objects are serialized exactly as ROOT's `TBufferFile` would, and the tests
-compare the bytes with output from ROOT itself (`test/src/GoldenData.h`). Each
+compare the bytes with output from ROOT itself: histograms in
+`test/src/GoldenData.h`, and every basket and tree of a file in
+`test/src/GoldenTree.h` (from `tools/make_golden_tree.C`). Each
 file also stores the `TStreamerInfo` of the classes it uses; these come from
 `src/StreamerInfoData.cpp`, generated from a ROOT-written file by
 `tools/generate_streamers.py`. ROOT is only needed to regenerate that file or

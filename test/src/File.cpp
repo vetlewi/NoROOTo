@@ -151,8 +151,10 @@ TEST_CASE("Writing a name twice adds a cycle")
     reader::File f(tmp.path);
     const auto keys = f.Keys(f.TopDirectory());
     REQUIRE(keys.size() == 2);
-    CHECK(keys[0].cycle == 1);
-    CHECK(keys[1].cycle == 2);
+    // ROOT reads the first key of a name, so the newest cycle comes first.
+    CHECK(keys[0].cycle == 2);
+    CHECK(keys[1].cycle == 1);
+    CHECK(keys[0].seek > keys[1].seek);
 }
 
 TEST_CASE("An empty file is valid")
@@ -170,7 +172,7 @@ TEST_CASE("Misuse is reported")
     noroot::File file(tmp.path.string());
 
     struct Unknown : noroot::Object {
-        std::string ClassName() const override { return "TTree"; }
+        std::string ClassName() const override { return "TGraph"; }
         std::string GetName() const override { return "t"; }
         std::string GetTitle() const override { return ""; }
         void Stream(noroot::Buffer &) const override {}
@@ -320,6 +322,7 @@ TEST_CASE("Objects that do not shrink are stored as they are")
     if (!noroot::Compression::Available(noroot::Compression::Algorithm::kZLIB))
         return;
     struct Small : Random {
+        std::string GetName() const override { return "s"; }
         void Stream(noroot::Buffer &b) const override
         {
             for (int i = 0; i < 256; ++i)

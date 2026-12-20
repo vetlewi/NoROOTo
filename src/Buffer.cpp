@@ -104,21 +104,55 @@ void Buffer::EndObject(std::size_t start)
     PatchU32(start, static_cast<std::uint32_t>(count) | kByteCountMask);
 }
 
+std::uint32_t Buffer::Tag(std::size_t position) const
+{
+    const std::size_t tag = displacement_ + position + kMapOffset;
+    if (tag >= kByteCountMask)
+        throw std::length_error("noroot::Buffer: reference beyond 1 GB");
+    return static_cast<std::uint32_t>(tag);
+}
+
 void Buffer::WriteObjectAny(const Object *object)
 {
     if (object == nullptr) {
         WriteU32(0);
         return;
     }
+    if (const auto it = objects_.find(object); it != objects_.end()) {
+        WriteU32(it->second);
+        return;
+    }
     const std::size_t start = data_.size();
+    objects_.emplace(object, Tag(start));
     WriteU32(0);
-    WriteU32(kNewClassTag);
-    WriteCString(object->ClassName());
+    const std::string class_name = object->ClassName();
+    if (const auto it = classes_.find(class_name); it != classes_.end()) {
+        WriteU32(it->second | kClassMask);
+    } else {
+        classes_.emplace(class_name, Tag(data_.size()));
+        WriteU32(kNewClassTag);
+        WriteCString(class_name);
+    }
     object->Stream(*this);
     const std::size_t count = data_.size() - start - 4;
     if (count >= kByteCountMask)
         throw std::length_error("noroot::Buffer: object larger than 1 GB cannot be byte-counted");
     PatchU32(start, static_cast<std::uint32_t>(count) | kByteCountMask);
+}
+
+std::vector<std::string> Buffer::ClassesWritten() const
+{
+    std::vector<std::string> names;
+    for (const auto &entry : classes_)
+        names.push_back(entry.first);
+    return names;
+}
+
+void Buffer::Clear()
+{
+    data_.clear();
+    classes_.clear();
+    objects_.clear();
 }
 
 void Buffer::PatchU32(std::size_t position, std::uint32_t v)

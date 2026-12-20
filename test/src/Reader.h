@@ -133,6 +133,8 @@ public:
         k.classname = String(p);
         k.name = String(p);
         k.title = String(p);
+        if (k.classname == "TBasket")
+            p += 19; // version, fBufferSize, fNevBufSize, fNevBuf, fLast, flag
         if (p - pos != static_cast<std::size_t>(k.keylen))
             throw std::runtime_error("key length mismatch");
         if (after)

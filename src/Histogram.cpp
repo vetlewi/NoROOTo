@@ -2,6 +2,8 @@
 
 #include "noroot/Buffer.h"
 
+#include "Streamers.h"
+
 #include <limits>
 #include <stdexcept>
 #include <utility>
@@ -10,27 +12,13 @@ namespace noroot {
 
 namespace {
 
-// TObject bits ROOT leaves set on objects it writes (kIsOnHeap and
-// kNotDeleted are stripped by TObject::Streamer).
+// TObject bits ROOT leaves set on objects it writes.
 constexpr std::uint32_t kHistogramBits = 0x00000008; // kMustCleanup
 constexpr std::uint32_t kAxisBits = 0x00000000;
 constexpr std::uint32_t kFunctionListBits = 0x00014000;
 
-void StreamTObject(Buffer &b, std::uint32_t bits)
-{
-    b.WriteI16(1);  // TObject version
-    b.WriteU32(0);  // fUniqueID
-    b.WriteU32(bits);
-}
-
-void StreamTNamed(Buffer &b, const std::string &name, const std::string &title, std::uint32_t bits)
-{
-    const auto start = b.StartObject(1);
-    StreamTObject(b, bits);
-    b.WriteString(name);
-    b.WriteString(title);
-    b.EndObject(start);
-}
+using detail::StreamTNamed;
+using detail::StreamTObject;
 
 void StreamTArrayD(Buffer &b, const std::vector<double> &v)
 {

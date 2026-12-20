@@ -33,6 +33,11 @@ def dependencies(streamer, known):
     return deps
 
 
+def identifier(name, version):
+    """C++ identifier of a record's byte array; class names may contain '::'."""
+    return f"k{name.replace('::', '_')}_v{version}"
+
+
 def main(reference, output):
     file = uproot.open(reference).file
     entries = []
@@ -56,7 +61,7 @@ def main(reference, output):
     out.append("")
     out.append("namespace {")
     for name, version, _, blob in entries:
-        out.append(f"const unsigned char k{name}_v{version}[] = {{")
+        out.append(f"const unsigned char {identifier(name, version)}[] = {{")
         for i in range(0, len(blob), 16):
             out.append("    " + ", ".join(f"0x{b:02x}" for b in blob[i : i + 16]) + ",")
         out.append("};")
@@ -67,9 +72,8 @@ def main(reference, output):
     out.append("    static const std::vector<StreamerRecord> records = {")
     for name, version, deps, _ in entries:
         dep_list = ", ".join(f'"{d}"' for d in deps)
-        out.append(
-            f'        {{"{name}", {version}, {{{dep_list}}}, k{name}_v{version}, sizeof(k{name}_v{version})}},'
-        )
+        ident = identifier(name, version)
+        out.append(f'        {{"{name}", {version}, {{{dep_list}}}, {ident}, sizeof({ident})}},')
     out.append("    };")
     out.append("    return records;")
     out.append("}")

@@ -19,6 +19,7 @@ add_executable(${PROJECT_NAME}
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Buffer.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/File.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Histogram.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Tree.cpp
 )
 target_link_libraries(${PROJECT_NAME} doctest::doctest NoROOTo::NoROOTo)
 

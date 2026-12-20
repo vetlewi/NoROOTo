@@ -20,6 +20,29 @@ void make_reference(const char *path = "reference.root")
     new TH3F("h3f", "", 1, 0., 1., 1, 0., 1., 1, 0., 1.);
     new TH3I("h3i", "", 1, 0., 1., 1, 0., 1., 1, 0., 1.);
 
+    // One leaf of every type NoROOTo writes: TLeafB, S, I, L, F, D, O and C.
+    auto tree = new TTree("tree", "");
+    Char_t b = 0;
+    Short_t s = 0;
+    Int_t i = 0;
+    Long64_t l = 0;
+    Float_t f = 0;
+    Double_t d = 0;
+    Bool_t o = false;
+    char c[2] = "";
+    tree->Branch("b", &b, "b/B");
+    tree->Branch("s", &s, "s/S");
+    tree->Branch("i", &i, "i/I");
+    tree->Branch("l", &l, "l/L");
+    tree->Branch("f", &f, "f/F");
+    tree->Branch("d", &d, "d/D");
+    tree->Branch("o", &o, "o/O");
+    tree->Branch("c", c, "c/C");
+    tree->Fill();
+
+    auto ntuple = new TNtuple("ntuple", "", "x");
+    ntuple->Fill(0.f);
+
     file.Write();
     file.Close();
 }

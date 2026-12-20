@@ -2,6 +2,7 @@
 
 #include "noroot/Buffer.h"
 #include "noroot/Object.h"
+#include "noroot/Tree.h"
 
 #include "Compress.h"
 #include "StreamerInfoData.h"
@@ -94,6 +95,8 @@ Directory::Directory(File &file, Directory *parent, std::string name, std::strin
 {
 }
 
+Directory::~Directory() = default;
+
 Directory &Directory::Mkdir(const std::string &path, const std::string &title)
 {
     if (!file_.IsOpen())
@@ -124,11 +127,13 @@ void Directory::Write(const Object &object)
 {
     if (!file_.IsOpen())
         throw std::logic_error("noroot::Directory::Write: file is closed");
+    WriteObject(object);
+}
+
+void Directory::WriteObject(const Object &object)
+{
     const std::string class_name = object.ClassName();
     file_.Register(class_name);
-
-    Buffer payload;
-    object.Stream(payload);
 
     File::Key key;
     key.class_name = class_name;
@@ -136,14 +141,53 @@ void Directory::Write(const Object &object)
     key.title = object.GetTitle();
     key.seek_pdir = seek_dir_;
     auto it = std::find_if(cycles_.begin(), cycles_.end(), [&](const auto &c) { return c.first == key.name; });
-    if (it == cycles_.end()) {
-        cycles_.emplace_back(key.name, 1);
-    } else {
+    std::int16_t cycle = 1;
+    if (it != cycles_.end()) {
         if (it->second == INT16_MAX)
             throw std::length_error("noroot: too many cycles of '" + key.name + "'");
-        key.cycle = ++it->second;
+        cycle = static_cast<std::int16_t>(it->second + 1);
     }
-    key_headers_.push_back(file_.AppendKey(key, payload, nullptr, true));
+    key.cycle = cycle;
+
+    // References inside the object count from the start of its key.
+    Buffer payload(file_.NextKeyLength(key));
+    object.Stream(payload);
+    for (const auto &name : payload.ClassesWritten())
+        file_.Register(name);
+
+    auto header = file_.AppendKey(key, payload, nullptr, true);
+    const auto older = std::find_if(keys_.begin(), keys_.end(), [&](const auto &k) { return k.first == key.name; });
+    keys_.emplace(older, key.name, std::move(header));
+    if (it == cycles_.end())
+        cycles_.emplace_back(key.name, cycle);
+    else
+        it->second = cycle;
+}
+
+void Directory::CheckTreeName(const std::string &name) const
+{
+    if (!file_.IsOpen())
+        throw std::logic_error("noroot::Directory::MakeTree: file is closed");
+    for (const auto &tree : trees_) {
+        if (tree->GetName() == name)
+            throw std::invalid_argument("noroot: directory '" + name_ + "' already has a tree named '" + name + "'");
+    }
+}
+
+TTree &Directory::MakeTree(const std::string &name, const std::string &title)
+{
+    CheckTreeName(name);
+    trees_.push_back(std::unique_ptr<TTree>(new TTree(*this, name, title)));
+    return *trees_.back();
+}
+
+TNtuple &Directory::MakeNtuple(const std::string &name, const std::string &title, const std::string &varlist)
+{
+    CheckTreeName(name);
+    auto ntuple = std::unique_ptr<TNtuple>(new TNtuple(*this, name, title, varlist));
+    TNtuple &result = *ntuple;
+    trees_.push_back(std::move(ntuple));
+    return result;
 }
 
 // ########################################################################
@@ -196,11 +240,11 @@ void File::WriteAt(std::int64_t position, const std::uint8_t *data, std::size_t 
 }
 
 std::vector<std::uint8_t> File::MakeKeyHeader(const Key &key, std::int64_t seek_key, std::int32_t objlen,
-                                              std::int32_t nbytes_payload) const
+                                              std::int32_t nbytes_payload, const Buffer *extra_header) const
 {
-    const bool big = Big(seek_key) || Big(key.seek_pdir);
+    const bool big = key.big || Big(seek_key) || Big(key.seek_pdir);
     const std::size_t keylen = 18 + (big ? 16 : 8) + StringSize(key.class_name) + StringSize(key.name) +
-                               StringSize(key.title);
+                               StringSize(key.title) + (extra_header != nullptr ? extra_header->Size() : 0);
     Buffer b;
     b.WriteI32(static_cast<std::int32_t>(keylen) + nbytes_payload); // fNbytes
     b.WriteI16(big ? 1004 : 4);                                     // TKey version
@@ -218,10 +262,15 @@ std::vector<std::uint8_t> File::MakeKeyHeader(const Key &key, std::int64_t seek_
     b.WriteString(key.class_name);
     b.WriteString(key.name);
     b.WriteString(key.title);
+    if (extra_header != nullptr)
+        b.WriteBytes(extra_header->Data().data(), extra_header->Size());
     return b.Data();
 }
 
-std::vector<std::uint8_t> File::AppendKey(const Key &key, const Buffer &payload, std::int64_t *seek_key, bool compress)
+std::size_t File::NextKeyLength(const Key &key) const { return MakeKeyHeader(key, end_, 0, 0).size(); }
+
+std::vector<std::uint8_t> File::AppendKey(const Key &key, const Buffer &payload, std::int64_t *seek_key, bool compress,
+                                          const Buffer *extra_header)
 {
     // TKey sizes are 32-bit; ROOT itself cannot write a larger object in one key.
     if (payload.Size() > static_cast<std::size_t>(INT32_MAX) - 1024)
@@ -234,7 +283,7 @@ std::vector<std::uint8_t> File::AppendKey(const Key &key, const Buffer &payload,
 
     const std::int64_t position = end_;
     auto header = MakeKeyHeader(key, position, static_cast<std::int32_t>(payload.Size()),
-                                static_cast<std::int32_t>(stored));
+                                static_cast<std::int32_t>(stored), extra_header);
     WriteAt(position, header.data(), header.size());
     WriteAt(position + static_cast<std::int64_t>(header.size()), data, stored);
     end_ = position + static_cast<std::int64_t>(header.size() + stored);
@@ -270,7 +319,7 @@ void File::CreateDirectoryRecord(Directory &dir)
     dir.nbytes_name_ = static_cast<std::int32_t>(header.size() + names);
     WriteDirectoryRecord(dir, 0, 0, dir.created_);
     if (dir.parent_ != nullptr)
-        dir.parent_->key_headers_.push_back(std::move(header));
+        dir.parent_->keys_.emplace_back(dir.name_, std::move(header));
 }
 
 void File::WriteDirectoryRecord(const Directory &dir, std::int64_t seek_keys, std::int32_t nbytes_keys,
@@ -300,15 +349,25 @@ void File::WriteDirectoryRecord(const Directory &dir, std::int64_t seek_keys, st
     WriteAt(dir.seek_dir_ + dir.nbytes_name_, b.Data().data(), b.Size());
 }
 
+void File::WriteTrees(Directory &dir)
+{
+    for (auto &tree : dir.trees_) {
+        if (tree->Unsaved())
+            tree->WriteTree();
+    }
+    for (auto &sub : dir.subdirs_)
+        WriteTrees(*sub);
+}
+
 void File::CloseDirectory(Directory &dir)
 {
     for (auto &sub : dir.subdirs_)
         CloseDirectory(*sub);
 
     Buffer payload;
-    payload.WriteI32(static_cast<std::int32_t>(dir.key_headers_.size()));
-    for (const auto &header : dir.key_headers_)
-        payload.WriteBytes(header.data(), header.size());
+    payload.WriteI32(static_cast<std::int32_t>(dir.keys_.size()));
+    for (const auto &key : dir.keys_)
+        payload.WriteBytes(key.second.data(), key.second.size());
 
     Key key;
     key.class_name = dir.parent_ == nullptr ? "TFile" : "TDirectory";
@@ -426,6 +485,7 @@ void File::Close()
     if (!open_)
         return;
     open_ = false; // also on failure: the file cannot be continued
+    WriteTrees(*root_);
     CloseDirectory(*root_);
     WriteStreamerInfo();
     WriteFreeSegments();

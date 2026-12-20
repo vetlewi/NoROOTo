@@ -1,5 +1,6 @@
 #include <doctest/doctest.h>
 #include <noroot/Buffer.h>
+#include <noroot/Object.h>
 
 #include <string>
 #include <vector>
@@ -56,4 +57,30 @@ TEST_CASE("Buffer writes a null object pointer as zero")
     noroot::Buffer b;
     b.WriteObjectAny(nullptr);
     CHECK(b.Data() == bytes{0, 0, 0, 0});
+}
+
+TEST_CASE("Buffer refers back to classes and objects already written")
+{
+    struct Thing : noroot::Object {
+        std::string ClassName() const override { return "TX"; }
+        std::string GetName() const override { return ""; }
+        std::string GetTitle() const override { return ""; }
+        void Stream(noroot::Buffer &b) const override { b.WriteU8(9); }
+    };
+    const Thing a, c;
+    noroot::Buffer b(100); // as in a key of 100 bytes
+    b.WriteObjectAny(&a);
+    b.WriteObjectAny(&c);
+    b.WriteObjectAny(&a);
+    // a at 100: byte count, new-class tag at 104, name, body.
+    // c at 112: byte count, reference to the class (104 + 2), body.
+    // then a reference to a (100 + 2).
+    CHECK(b.Data() == bytes{0x40, 0, 0, 8, 0xff, 0xff, 0xff, 0xff, 'T', 'X', 0, 9,
+                            0x40, 0, 0, 5, 0x80, 0, 0, 106, 9,
+                            0, 0, 0, 102});
+    CHECK(b.ClassesWritten() == std::vector<std::string>{"TX"});
+
+    b.Clear();
+    b.WriteObjectAny(&a);
+    CHECK(b.Size() == 12); // forgotten: written in full again
 }

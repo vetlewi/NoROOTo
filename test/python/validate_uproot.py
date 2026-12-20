@@ -16,7 +16,7 @@ def check(path):
     f = uproot.open(path)
     assert set(f.keys()) == {
         "h1;1", "hv;1", "matrices;1", "matrices/2d;1", "matrices/2d/h2;1", "matrices/h3;1",
-        "matrices/large;1",
+        "matrices/large;1", "trees;1", "trees/events;1", "ntuple;1",
     }, f.keys()
 
     h1 = f["h1"]
@@ -49,6 +49,29 @@ def check(path):
     for x in range(0, 3002, 7):
         expected[x, x % 1002] = x
     np.testing.assert_array_equal(large, expected)
+
+    tree = f["trees/events"]
+    assert tree.classname == "TTree"
+    assert tree.title == "Events"
+    assert tree.num_entries == 100000
+    assert len(tree["mult"].member("fBasketSeek")) > 10  # many baskets
+    t = tree.arrays(library="np")
+    i = np.arange(100000)
+    np.testing.assert_array_equal(t["mult"], i % 8)
+    for k in (0, 1, 7, 12345, 99999):
+        m = k % 8
+        np.testing.assert_array_equal(t["energy"][k], k + 0.5 * np.arange(m))
+        np.testing.assert_array_equal(t["qdc"][k], np.array([[(k + j) % 65536, j] for j in range(m)]).reshape(m, 2))
+        assert t["label"][k] == f"event {k}"
+    np.testing.assert_array_equal(t["timestamp"], 1000000000000 + 10 * i)
+    np.testing.assert_array_equal(t["flag"], i % 3 == 0)
+    np.testing.assert_array_equal(t["fixed"][:, 1], -i.astype(np.float32))
+    assert t["fixed"].dtype == np.float32 and t["qdc"][3].dtype == np.uint16
+
+    ntuple = f["ntuple"]
+    assert ntuple.classname == "TNtuple"
+    n = ntuple.arrays(library="np")
+    np.testing.assert_array_equal(n["y"], 2 * np.arange(1000, dtype=np.float32))
     print(f"{path}: ok")
 
 
