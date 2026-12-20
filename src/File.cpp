@@ -1,0 +1,425 @@
+#include "noroot/File.h"
+
+#include "noroot/Buffer.h"
+#include "noroot/Object.h"
+
+#include "StreamerInfoData.h"
+
+#include <algorithm>
+#include <ctime>
+#include <functional>
+#include <map>
+#include <random>
+#include <stdexcept>
+
+namespace noroot {
+
+namespace {
+
+// Offsets at or past this point need ROOT's 64-bit records (TFile::kStartBigFile).
+constexpr std::int64_t kStartBigFile = 2000000000;
+// The first key starts here (fBEGIN).
+constexpr std::int64_t kBegin = 100;
+// The ROOT version this writer claims to be (6.24/00, as uproot does).
+constexpr std::int32_t kFileVersion = 62400;
+// Size of a TDirectory record, small and big format alike.
+constexpr std::size_t kDirectoryRecordSize = 60;
+
+std::uint32_t Datime()
+{
+    const std::time_t now = std::time(nullptr);
+    std::tm tm{};
+#if defined(_WIN32)
+    localtime_s(&tm, &now);
+#else
+    localtime_r(&now, &tm);
+#endif
+    const auto year = static_cast<std::uint32_t>(tm.tm_year + 1900);
+    return ((year - 1995) << 26) | (static_cast<std::uint32_t>(tm.tm_mon + 1) << 22) |
+           (static_cast<std::uint32_t>(tm.tm_mday) << 17) | (static_cast<std::uint32_t>(tm.tm_hour) << 12) |
+           (static_cast<std::uint32_t>(tm.tm_min) << 6) | static_cast<std::uint32_t>(tm.tm_sec);
+}
+
+std::array<std::uint8_t, 16> MakeUUID()
+{
+    static std::mt19937_64 engine{std::random_device{}()};
+    std::array<std::uint8_t, 16> uuid{};
+    for (std::size_t i = 0; i < uuid.size(); i += 8) {
+        const std::uint64_t r = engine();
+        for (std::size_t j = 0; j < 8; ++j)
+            uuid[i + j] = static_cast<std::uint8_t>(r >> (8 * j));
+    }
+    uuid[6] = static_cast<std::uint8_t>((uuid[6] & 0x0F) | 0x40); // version 4
+    uuid[8] = static_cast<std::uint8_t>((uuid[8] & 0x3F) | 0x80); // RFC 4122 variant
+    return uuid;
+}
+
+std::size_t StringSize(const std::string &s) { return (s.size() < 255 ? 1 : 5) + s.size(); }
+
+const detail::StreamerRecord *FindRecord(const std::string &name)
+{
+    for (const auto &record : detail::StreamerRecords()) {
+        if (name == record.name)
+            return &record;
+    }
+    return nullptr;
+}
+
+std::vector<std::string> SplitPath(const std::string &path)
+{
+    std::vector<std::string> parts;
+    std::size_t start = 0;
+    while (start <= path.size()) {
+        const std::size_t end = std::min(path.find('/', start), path.size());
+        if (end > start)
+            parts.push_back(path.substr(start, end - start));
+        start = end + 1;
+    }
+    return parts;
+}
+
+} // namespace
+
+// ########################################################################
+
+Directory::Directory(File &file, Directory *parent, std::string name, std::string title)
+    : file_(file), parent_(parent), name_(std::move(name)), title_(std::move(title)), uuid_(MakeUUID())
+{
+}
+
+Directory &Directory::Mkdir(const std::string &path, const std::string &title)
+{
+    if (!file_.IsOpen())
+        throw std::logic_error("noroot::Directory::Mkdir: file is closed");
+    const auto parts = SplitPath(path);
+    if (parts.empty())
+        throw std::invalid_argument("noroot::Directory::Mkdir: empty path");
+
+    Directory *dir = this;
+    for (std::size_t i = 0; i < parts.size(); ++i) {
+        auto it = std::find_if(dir->subdirs_.begin(), dir->subdirs_.end(),
+                               [&](const auto &d) { return d->name_ == parts[i]; });
+        if (it != dir->subdirs_.end()) {
+            dir = it->get();
+            continue;
+        }
+        const bool last = i + 1 == parts.size();
+        auto sub = std::unique_ptr<Directory>(
+            new Directory(file_, dir, parts[i], last && !title.empty() ? title : parts[i]));
+        file_.CreateDirectoryRecord(*sub);
+        dir->subdirs_.push_back(std::move(sub));
+        dir = dir->subdirs_.back().get();
+    }
+    return *dir;
+}
+
+void Directory::Write(const Object &object)
+{
+    if (!file_.IsOpen())
+        throw std::logic_error("noroot::Directory::Write: file is closed");
+    const std::string class_name = object.ClassName();
+    file_.Register(class_name);
+
+    Buffer payload;
+    object.Stream(payload);
+
+    File::Key key;
+    key.class_name = class_name;
+    key.name = object.GetName();
+    key.title = object.GetTitle();
+    key.seek_pdir = seek_dir_;
+    auto it = std::find_if(cycles_.begin(), cycles_.end(), [&](const auto &c) { return c.first == key.name; });
+    if (it == cycles_.end()) {
+        cycles_.emplace_back(key.name, 1);
+    } else {
+        if (it->second == INT16_MAX)
+            throw std::length_error("noroot: too many cycles of '" + key.name + "'");
+        key.cycle = ++it->second;
+    }
+    key_headers_.push_back(file_.AppendKey(key, payload));
+}
+
+// ########################################################################
+
+File::File(const std::string &path, FileOptions options)
+    : path_(path), options_(std::move(options)), uuid_(MakeUUID())
+{
+    stream_.open(path_, std::ios::in | std::ios::out | std::ios::trunc | std::ios::binary);
+    if (!stream_)
+        throw std::runtime_error("noroot::File: cannot create '" + path_ + "'");
+    open_ = true;
+
+    // The header is written last, by Close(); reserve its space.
+    const std::vector<std::uint8_t> zeros(kBegin, 0);
+    WriteAt(0, zeros.data(), zeros.size());
+    end_ = kBegin;
+
+    root_ = std::unique_ptr<Directory>(new Directory(*this, nullptr, path_, options_.title));
+    root_->uuid_ = uuid_;
+    CreateDirectoryRecord(*root_);
+}
+
+File::~File()
+{
+    try {
+        Close();
+    } catch (...) {
+        // Destructors must not throw; call Close() to see errors.
+    }
+}
+
+void File::Write(const Object &object) { root_->Write(object); }
+
+bool File::Big(std::int64_t position) const { return options_.force_64bit || position >= kStartBigFile; }
+
+void File::Register(const std::string &class_name)
+{
+    if (FindRecord(class_name) == nullptr)
+        throw std::invalid_argument("noroot: no StreamerInfo for class '" + class_name + "'");
+    classes_.insert(class_name);
+}
+
+void File::WriteAt(std::int64_t position, const std::uint8_t *data, std::size_t size)
+{
+    stream_.seekp(static_cast<std::streamoff>(position));
+    stream_.write(reinterpret_cast<const char *>(data), static_cast<std::streamsize>(size));
+    if (!stream_)
+        throw std::runtime_error("noroot::File: write to '" + path_ + "' failed");
+}
+
+std::vector<std::uint8_t> File::MakeKeyHeader(const Key &key, std::int64_t seek_key, std::int32_t objlen,
+                                              std::int32_t nbytes_payload) const
+{
+    const bool big = Big(seek_key) || Big(key.seek_pdir);
+    const std::size_t keylen = 18 + (big ? 16 : 8) + StringSize(key.class_name) + StringSize(key.name) +
+                               StringSize(key.title);
+    Buffer b;
+    b.WriteI32(static_cast<std::int32_t>(keylen) + nbytes_payload); // fNbytes
+    b.WriteI16(big ? 1004 : 4);                                     // TKey version
+    b.WriteI32(objlen);                                             // fObjlen
+    b.WriteU32(Datime());                                           // fDatime
+    b.WriteI16(static_cast<std::int16_t>(keylen));                  // fKeylen
+    b.WriteI16(key.cycle);                                          // fCycle
+    if (big) {
+        b.WriteI64(seek_key);
+        b.WriteI64(key.seek_pdir);
+    } else {
+        b.WriteI32(static_cast<std::int32_t>(seek_key));
+        b.WriteI32(static_cast<std::int32_t>(key.seek_pdir));
+    }
+    b.WriteString(key.class_name);
+    b.WriteString(key.name);
+    b.WriteString(key.title);
+    return b.Data();
+}
+
+std::vector<std::uint8_t> File::AppendKey(const Key &key, const Buffer &payload, std::int64_t *seek_key)
+{
+    // TKey sizes are 32-bit; ROOT itself cannot write a larger object in one key.
+    if (payload.Size() > static_cast<std::size_t>(INT32_MAX) - 1024)
+        throw std::length_error("noroot: object '" + key.name + "' is too large for a ROOT key");
+    const auto size = static_cast<std::int32_t>(payload.Size());
+    const std::int64_t position = end_;
+    auto header = MakeKeyHeader(key, position, size, size);
+    WriteAt(position, header.data(), header.size());
+    WriteAt(position + static_cast<std::int64_t>(header.size()), payload.Data().data(), payload.Size());
+    end_ = position + static_cast<std::int64_t>(header.size() + payload.Size());
+    if (seek_key != nullptr)
+        *seek_key = position;
+    return header;
+}
+
+void File::CreateDirectoryRecord(Directory &dir)
+{
+    dir.created_ = Datime();
+    Key key;
+    Buffer payload;
+    if (dir.parent_ == nullptr) {
+        // The file's own key: TNamed name and title, then the directory record.
+        key.class_name = "TFile";
+        payload.WriteString(dir.name_);
+        payload.WriteString(dir.title_);
+        key.seek_pdir = 0;
+    } else {
+        key.class_name = "TDirectory";
+        key.seek_pdir = dir.parent_->seek_dir_;
+    }
+    key.name = dir.name_;
+    key.title = dir.title_;
+    const std::size_t names = payload.Size();
+    const std::vector<std::uint8_t> placeholder(kDirectoryRecordSize, 0);
+    payload.WriteBytes(placeholder.data(), placeholder.size());
+
+    std::int64_t seek = 0;
+    auto header = AppendKey(key, payload, &seek);
+    dir.seek_dir_ = seek;
+    dir.nbytes_name_ = static_cast<std::int32_t>(header.size() + names);
+    WriteDirectoryRecord(dir, 0, 0, dir.created_);
+    if (dir.parent_ != nullptr)
+        dir.parent_->key_headers_.push_back(std::move(header));
+}
+
+void File::WriteDirectoryRecord(const Directory &dir, std::int64_t seek_keys, std::int32_t nbytes_keys,
+                                std::uint32_t modified)
+{
+    const std::int64_t seek_parent = dir.parent_ == nullptr ? 0 : dir.parent_->seek_dir_;
+    const bool big = Big(dir.seek_dir_) || Big(seek_parent) || Big(seek_keys);
+    Buffer b;
+    b.WriteI16(big ? 1005 : 5); // TDirectory version
+    b.WriteU32(dir.created_);   // fDatimeC
+    b.WriteU32(modified);       // fDatimeM
+    b.WriteI32(nbytes_keys);
+    b.WriteI32(dir.nbytes_name_);
+    if (big) {
+        b.WriteI64(dir.seek_dir_);
+        b.WriteI64(seek_parent);
+        b.WriteI64(seek_keys);
+    } else {
+        b.WriteI32(static_cast<std::int32_t>(dir.seek_dir_));
+        b.WriteI32(static_cast<std::int32_t>(seek_parent));
+        b.WriteI32(static_cast<std::int32_t>(seek_keys));
+    }
+    b.WriteU16(1); // TUUID version
+    b.WriteBytes(dir.uuid_.data(), dir.uuid_.size());
+    while (b.Size() < kDirectoryRecordSize)
+        b.WriteU8(0); // room to grow into the 64-bit format
+    WriteAt(dir.seek_dir_ + dir.nbytes_name_, b.Data().data(), b.Size());
+}
+
+void File::CloseDirectory(Directory &dir)
+{
+    for (auto &sub : dir.subdirs_)
+        CloseDirectory(*sub);
+
+    Buffer payload;
+    payload.WriteI32(static_cast<std::int32_t>(dir.key_headers_.size()));
+    for (const auto &header : dir.key_headers_)
+        payload.WriteBytes(header.data(), header.size());
+
+    Key key;
+    key.class_name = dir.parent_ == nullptr ? "TFile" : "TDirectory";
+    key.name = dir.name_;
+    key.title = dir.title_;
+    key.seek_pdir = dir.seek_dir_;
+    std::int64_t seek_keys = 0;
+    const auto header = AppendKey(key, payload, &seek_keys);
+    WriteDirectoryRecord(dir, seek_keys, static_cast<std::int32_t>(header.size() + payload.Size()), Datime());
+}
+
+void File::WriteStreamerInfo()
+{
+    // Every registered class and everything it depends on, each once, parents first.
+    std::vector<const detail::StreamerRecord *> records;
+    std::set<std::string> seen;
+    std::function<void(const std::string &)> visit = [&](const std::string &name) {
+        if (!seen.insert(name).second)
+            return;
+        const auto *record = FindRecord(name);
+        if (record == nullptr)
+            throw std::logic_error("noroot: missing StreamerInfo dependency '" + name + "'");
+        records.push_back(record);
+        for (const char *dep : record->depends)
+            visit(dep);
+    };
+    for (const auto &name : classes_)
+        visit(name);
+
+    Buffer payload;
+    const auto start = payload.StartObject(5); // TList
+    payload.WriteI16(1);                       // TObject version
+    payload.WriteU32(0);                       // fUniqueID
+    payload.WriteU32(0);                       // fBits
+    payload.WriteString("");                   // fName
+    payload.WriteI32(static_cast<std::int32_t>(records.size()));
+    for (const auto *record : records) {
+        payload.WriteBytes(record->data, record->size);
+        payload.WriteU8(0); // empty option string
+    }
+    payload.EndObject(start);
+
+    Key key;
+    key.class_name = "TList";
+    key.name = "StreamerInfo";
+    key.title = "Doubly linked list";
+    key.seek_pdir = root_->seek_dir_;
+    const auto header = AppendKey(key, payload, &seek_info_);
+    nbytes_info_ = static_cast<std::int32_t>(header.size() + payload.Size());
+}
+
+void File::WriteFreeSegments()
+{
+    // One free segment: everything from the end of the file onwards.
+    Key key;
+    key.class_name = "TFile";
+    key.name = root_->name_;
+    key.title = root_->title_;
+    key.seek_pdir = root_->seek_dir_;
+
+    const std::int64_t position = end_;
+    const bool big = Big(position);
+    const std::size_t payload_size = big ? 18 : 10;
+    const auto keylen = MakeKeyHeader(key, position, 0, 0).size();
+    const std::int64_t first = position + static_cast<std::int64_t>(keylen + payload_size);
+    std::int64_t last = kStartBigFile;
+    while (last <= first)
+        last *= 2;
+
+    Buffer payload;
+    if (big) {
+        payload.WriteI16(1001);
+        payload.WriteI64(first);
+        payload.WriteI64(last);
+    } else {
+        payload.WriteI16(1);
+        payload.WriteI32(static_cast<std::int32_t>(first));
+        payload.WriteI32(static_cast<std::int32_t>(last));
+    }
+    const auto header = AppendKey(key, payload, &seek_free_);
+    nbytes_free_ = static_cast<std::int32_t>(header.size() + payload.Size());
+}
+
+void File::WriteHeader()
+{
+    const bool big = Big(end_) || Big(seek_info_) || Big(seek_free_);
+    Buffer b;
+    b.WriteBytes("root", 4);
+    b.WriteI32(big ? kFileVersion + 1000000 : kFileVersion);
+    b.WriteI32(static_cast<std::int32_t>(kBegin));
+    if (big) {
+        b.WriteI64(end_);
+        b.WriteI64(seek_free_);
+    } else {
+        b.WriteI32(static_cast<std::int32_t>(end_));
+        b.WriteI32(static_cast<std::int32_t>(seek_free_));
+    }
+    b.WriteI32(nbytes_free_);
+    b.WriteI32(1); // nfree
+    b.WriteI32(root_->nbytes_name_);
+    b.WriteU8(big ? 8 : 4); // fUnits
+    b.WriteI32(0);          // fCompress: uncompressed
+    if (big)
+        b.WriteI64(seek_info_);
+    else
+        b.WriteI32(static_cast<std::int32_t>(seek_info_));
+    b.WriteI32(nbytes_info_);
+    b.WriteU16(1); // TUUID version
+    b.WriteBytes(uuid_.data(), uuid_.size());
+    WriteAt(0, b.Data().data(), b.Size());
+}
+
+void File::Close()
+{
+    if (!open_)
+        return;
+    open_ = false; // also on failure: the file cannot be continued
+    CloseDirectory(*root_);
+    WriteStreamerInfo();
+    WriteFreeSegments();
+    WriteHeader();
+    stream_.flush();
+    stream_.close();
+    if (stream_.fail())
+        throw std::runtime_error("noroot::File: closing '" + path_ + "' failed");
+}
+
+} // namespace noroot

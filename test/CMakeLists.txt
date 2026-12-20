@@ -1,0 +1,55 @@
+cmake_minimum_required(VERSION 3.15)
+
+project(NoROOTioTests LANGUAGES CXX)
+
+option(TEST_INSTALLED_VERSION "Test the version found by find_package" OFF)
+
+include(../cmake/CPM.cmake)
+
+CPMAddPackage("gh:doctest/doctest@2.5.2")
+
+if(TEST_INSTALLED_VERSION)
+    find_package(NoROOTio REQUIRED)
+else()
+    CPMAddPackage(NAME NoROOTio SOURCE_DIR ${CMAKE_CURRENT_LIST_DIR}/..)
+endif()
+
+add_executable(${PROJECT_NAME}
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/main.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Buffer.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/File.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Histogram.cpp
+)
+target_link_libraries(${PROJECT_NAME} doctest::doctest NoROOTio::NoROOTio)
+set_target_properties(${PROJECT_NAME} PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+
+add_executable(write_sample ${CMAKE_CURRENT_SOURCE_DIR}/src/write_sample.cpp)
+target_link_libraries(write_sample NoROOTio::NoROOTio)
+set_target_properties(write_sample PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+
+if(NOT TEST_INSTALLED_VERSION)
+    if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" OR CMAKE_CXX_COMPILER_ID MATCHES "GNU")
+        target_compile_options(NoROOTio PRIVATE -Wall -Wpedantic -Wextra -Werror)
+    elseif(MSVC)
+        target_compile_options(NoROOTio PRIVATE /W4 /WX)
+    endif()
+endif()
+
+enable_testing()
+
+include(${doctest_SOURCE_DIR}/scripts/cmake/doctest.cmake)
+doctest_discover_tests(${PROJECT_NAME})
+
+# ---- Read the files back with uproot, if it is installed ----
+
+find_package(Python3 COMPONENTS Interpreter)
+if(Python3_FOUND)
+    execute_process(COMMAND ${Python3_EXECUTABLE} -c "import uproot" RESULT_VARIABLE NOROOT_NO_UPROOT OUTPUT_QUIET ERROR_QUIET)
+    if(NOROOT_NO_UPROOT EQUAL 0)
+        add_test(NAME uproot_validation
+                 COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/python/validate_uproot.py
+                         $<TARGET_FILE:write_sample> ${CMAKE_CURRENT_BINARY_DIR}/uproot)
+    else()
+        message(STATUS "uproot not found: skipping the uproot validation test")
+    endif()
+endif()

@@ -1,0 +1,41 @@
+// Writes the histograms that test/src/Golden.cpp rebuilds with NoROOTio, so the
+// test can check that NoROOTio serializes them exactly as ROOT does.
+//
+// Usage (needs ROOT, only when regenerating test/src/GoldenData.h):
+//   root -l -b -q 'tools/make_golden.C("golden.root")'
+//   python3 tools/generate_golden.py golden.root test/src/GoldenData.h
+
+void make_golden(const char *path = "golden.root")
+{
+    TFile file(path, "RECREATE", "", 0); // uncompressed
+
+    auto h1 = new TH1D("h1", "title one", 10, 0., 10.);
+    h1->GetXaxis()->SetTitle("x [keV]");
+    for (int i = 0; i < 12; ++i)
+        h1->SetBinContent(i, i * 1.5);
+    h1->SetEntries(42);
+
+    auto h1i = new TH1I("h1i", "integers", 4, -2., 2.);
+    h1i->SetBinContent(0, 3);
+    h1i->SetBinContent(5, 9);
+    h1i->SetEntries(12);
+
+    const double edges[] = {0., 1., 3., 7.};
+    auto h1v = new TH1F("h1v", "variable", 3, edges);
+    h1v->SetBinContent(2, 2.5);
+    h1v->SetEntries(1);
+
+    auto h2 = new TH2F("h2", "matrix", 3, 0., 3., 4, -1., 1.);
+    h2->SetOption("colz");
+    h2->SetContour(64);
+    h2->GetYaxis()->SetTitleOffset(1.3);
+    h2->SetBinContent(2, 3, 7);
+    h2->SetEntries(7);
+
+    auto h3 = new TH3D("h3", "cube", 2, 0., 2., 2, 0., 2., 3, 0., 3.);
+    h3->SetBinContent(1, 2, 3, 5);
+    h3->SetEntries(5);
+
+    file.Write();
+    file.Close();
+}
