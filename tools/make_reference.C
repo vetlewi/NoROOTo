@@ -1,4 +1,4 @@
-// Writes a ROOT file containing one object of every class NoROOTio can
+// Writes a ROOT file containing one object of every class NoROOTo can
 // serialize, so that generate_streamers.py can extract their TStreamerInfo.
 //
 // Usage (needs a ROOT installation, only when regenerating):
@@ -6,7 +6,7 @@
 
 void make_reference(const char *path = "reference.root")
 {
-    TFile file(path, "RECREATE", "NoROOTio streamer reference", 0);
+    TFile file(path, "RECREATE", "NoROOTo streamer reference", 0);
 
     new TH1D("h1d", "", 1, 0., 1.);
     new TH1F("h1f", "", 1, 0., 1.);

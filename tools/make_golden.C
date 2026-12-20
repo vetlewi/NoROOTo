@@ -1,5 +1,5 @@
-// Writes the histograms that test/src/Golden.cpp rebuilds with NoROOTio, so the
-// test can check that NoROOTio serializes them exactly as ROOT does.
+// Writes the histograms that test/src/Histogram.cpp rebuilds with NoROOTo, so the
+// test can check that NoROOTo serializes them exactly as ROOT does.
 //
 // Usage (needs ROOT, only when regenerating test/src/GoldenData.h):
 //   root -l -b -q 'tools/make_golden.C("golden.root")'

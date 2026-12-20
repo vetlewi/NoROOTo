@@ -1,5 +1,5 @@
 #include <doctest/doctest.h>
-#include <noroot/NoROOTio.h>
+#include <noroot/NoROOTo.h>
 
 #include "Reader.h"
 
@@ -224,7 +224,7 @@ TEST_CASE("Invalid compression settings are rejected")
 TEST_CASE("zlib compression")
 {
     if (!noroot::Compression::Available(noroot::Compression::Algorithm::kZLIB))
-        return; // installed NoROOTio built without zlib
+        return; // installed NoROOTo built without zlib
     TempFile tmp;
 
     noroot::TH1D sparse("sparse", "mostly empty", {10000, 0., 1.});

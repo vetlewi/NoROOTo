@@ -33,7 +33,7 @@ struct Compression {
     //! zlib at level 1 if the library was built with zlib, otherwise none.
     static Compression Default();
 
-    //! Whether this build of NoROOTio supports the algorithm.
+    //! Whether this build of NoROOTo supports the algorithm.
     static bool Available(Algorithm algorithm);
 
     //! True if objects will be compressed.

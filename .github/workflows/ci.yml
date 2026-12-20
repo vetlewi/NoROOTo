@@ -45,7 +45,7 @@ jobs:
         run: python -m pip install uproot numpy
 
       - name: configure
-        run: cmake -Stest -Bbuild -DCMAKE_BUILD_TYPE=Debug -DNOROOTIO_ENABLE_ZLIB=${{ matrix.zlib }} -DPython3_EXECUTABLE=$(which python)
+        run: cmake -Stest -Bbuild -DCMAKE_BUILD_TYPE=Debug -DNOROOTO_ENABLE_ZLIB=${{ matrix.zlib }} -DPython3_EXECUTABLE=$(which python)
 
       - name: build
         run: cmake --build build -j4

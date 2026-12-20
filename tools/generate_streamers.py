@@ -4,14 +4,14 @@
 Each TStreamerInfo in the reference file is re-serialized on its own (with
 uproot), so every blob is self-contained: it uses only new-class tags and no
 back-references, and can therefore be placed anywhere in the StreamerInfo list
-of a file written by NoROOTio.
+of a file written by NoROOTo.
 
 Usage:
     root -l -b -q 'tools/make_reference.C("reference.root")'
     python3 tools/generate_streamers.py reference.root src/StreamerInfoData.cpp
 
 Only needed when adding classes or moving to new class versions; the generated
-file is committed, so neither ROOT nor uproot is needed to build NoROOTio.
+file is committed, so neither ROOT nor uproot is needed to build NoROOTo.
 """
 
 import sys

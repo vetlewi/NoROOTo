@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.15)
 
-project(NoROOTioTests LANGUAGES CXX)
+project(NoROOToTests LANGUAGES CXX)
 
 option(TEST_INSTALLED_VERSION "Test the version found by find_package" OFF)
 
@@ -9,9 +9,9 @@ include(../cmake/CPM.cmake)
 CPMAddPackage("gh:doctest/doctest@2.5.2")
 
 if(TEST_INSTALLED_VERSION)
-    find_package(NoROOTio REQUIRED)
+    find_package(NoROOTo REQUIRED)
 else()
-    CPMAddPackage(NAME NoROOTio SOURCE_DIR ${CMAKE_CURRENT_LIST_DIR}/..)
+    CPMAddPackage(NAME NoROOTo SOURCE_DIR ${CMAKE_CURRENT_LIST_DIR}/..)
 endif()
 
 add_executable(${PROJECT_NAME}
@@ -20,9 +20,9 @@ add_executable(${PROJECT_NAME}
     ${CMAKE_CURRENT_SOURCE_DIR}/src/File.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Histogram.cpp
 )
-target_link_libraries(${PROJECT_NAME} doctest::doctest NoROOTio::NoROOTio)
+target_link_libraries(${PROJECT_NAME} doctest::doctest NoROOTo::NoROOTo)
 
-# The test reader decompresses with zlib, when NoROOTio was built with it.
+# The test reader decompresses with zlib, when NoROOTo was built with it.
 find_package(ZLIB)
 if(ZLIB_FOUND)
     target_link_libraries(${PROJECT_NAME} ZLIB::ZLIB)
@@ -31,14 +31,14 @@ endif()
 set_target_properties(${PROJECT_NAME} PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
 
 add_executable(write_sample ${CMAKE_CURRENT_SOURCE_DIR}/src/write_sample.cpp)
-target_link_libraries(write_sample NoROOTio::NoROOTio)
+target_link_libraries(write_sample NoROOTo::NoROOTo)
 set_target_properties(write_sample PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
 
 if(NOT TEST_INSTALLED_VERSION)
     if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" OR CMAKE_CXX_COMPILER_ID MATCHES "GNU")
-        target_compile_options(NoROOTio PRIVATE -Wall -Wpedantic -Wextra -Werror)
+        target_compile_options(NoROOTo PRIVATE -Wall -Wpedantic -Wextra -Werror)
     elseif(MSVC)
-        target_compile_options(NoROOTio PRIVATE /W4 /WX)
+        target_compile_options(NoROOTo PRIVATE /W4 /WX)
     endif()
 endif()
 

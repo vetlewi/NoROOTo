@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.15)
-project(NoROOTio VERSION 0.2.0 LANGUAGES CXX)
+project(NoROOTo VERSION 0.2.0 LANGUAGES CXX)
 
-option(NOROOTIO_ENABLE_ZLIB "Support zlib compression (needs zlib)" ON)
+option(NOROOTO_ENABLE_ZLIB "Support zlib compression (needs zlib)" ON)
 
 include(cmake/CPM.cmake)
 
@@ -10,18 +10,18 @@ CPMAddPackage(NAME PackageProject.cmake SOURCE_DIR ${CMAKE_CURRENT_LIST_DIR}/cma
 
 # ---- Library ----
 
-add_library(NoROOTio
+add_library(NoROOTo
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Buffer.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Compress.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/File.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Histogram.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/StreamerInfoData.cpp
 )
-add_library(NoROOTio::NoROOTio ALIAS NoROOTio)
+add_library(NoROOTo::NoROOTo ALIAS NoROOTo)
 
-set_target_properties(NoROOTio PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON POSITION_INDEPENDENT_CODE ON)
+set_target_properties(NoROOTo PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON POSITION_INDEPENDENT_CODE ON)
 
-target_include_directories(NoROOTio
+target_include_directories(NoROOTo
     PUBLIC
         $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
         $<INSTALL_INTERFACE:include/${PROJECT_NAME}-${PROJECT_VERSION}>
@@ -29,12 +29,12 @@ target_include_directories(NoROOTio
         ${PROJECT_SOURCE_DIR}/src
 )
 
-set(NOROOTIO_DEPENDENCIES "")
-if(NOROOTIO_ENABLE_ZLIB)
+set(NOROOTO_DEPENDENCIES "")
+if(NOROOTO_ENABLE_ZLIB)
     find_package(ZLIB REQUIRED)
-    target_link_libraries(NoROOTio PRIVATE ZLIB::ZLIB)
-    target_compile_definitions(NoROOTio PRIVATE NOROOTIO_HAVE_ZLIB)
-    set(NOROOTIO_DEPENDENCIES "ZLIB")
+    target_link_libraries(NoROOTo PRIVATE ZLIB::ZLIB)
+    target_compile_definitions(NoROOTo PRIVATE NOROOTO_HAVE_ZLIB)
+    set(NOROOTO_DEPENDENCIES "ZLIB")
 endif()
 
 # ---- Install ----
@@ -48,5 +48,5 @@ packageProject(
     INCLUDE_DESTINATION include/${PROJECT_NAME}-${PROJECT_VERSION}
     VERSION_HEADER "noroot/version.h"
     COMPATIBILITY SameMajorVersion
-    DEPENDENCIES "${NOROOTIO_DEPENDENCIES}"
+    DEPENDENCIES "${NOROOTO_DEPENDENCIES}"
 )

@@ -4,7 +4,7 @@
 #include <stdexcept>
 #include <string>
 
-#ifdef NOROOTIO_HAVE_ZLIB
+#ifdef NOROOTO_HAVE_ZLIB
 #include <zlib.h>
 #endif
 
@@ -12,7 +12,7 @@ namespace noroot {
 
 Compression Compression::Default()
 {
-#ifdef NOROOTIO_HAVE_ZLIB
+#ifdef NOROOTO_HAVE_ZLIB
     return ZLIB(1);
 #else
     return None();
@@ -25,7 +25,7 @@ bool Compression::Available(Algorithm algorithm)
     case Algorithm::kNone:
         return true;
     case Algorithm::kZLIB:
-#ifdef NOROOTIO_HAVE_ZLIB
+#ifdef NOROOTO_HAVE_ZLIB
         return true;
 #else
         return false;
@@ -38,7 +38,7 @@ namespace detail {
 
 namespace {
 
-#ifdef NOROOTIO_HAVE_ZLIB
+#ifdef NOROOTO_HAVE_ZLIB
 constexpr std::size_t kHeaderSize = 9;
 
 void PutSize(std::uint8_t *p, std::size_t v)
@@ -53,7 +53,7 @@ void PutSize(std::uint8_t *p, std::size_t v)
 bool CompressBlock(const std::uint8_t *data, std::size_t size, const Compression &compression,
                    std::vector<std::uint8_t> &out)
 {
-#ifdef NOROOTIO_HAVE_ZLIB
+#ifdef NOROOTO_HAVE_ZLIB
     if (compression.algorithm == Compression::Algorithm::kZLIB) {
         const std::size_t start = out.size();
         uLongf capacity = compressBound(static_cast<uLong>(size));

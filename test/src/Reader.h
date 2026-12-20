@@ -1,4 +1,4 @@
-// A minimal, independent ROOT file reader used to check what NoROOTio writes.
+// A minimal, independent ROOT file reader used to check what NoROOTo writes.
 
 #ifndef NOROOT_TEST_READER_H
 #define NOROOT_TEST_READER_H

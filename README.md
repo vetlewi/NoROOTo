@@ -1,10 +1,10 @@
-# NoROOTio
+# NoROOTo
 
 Write [ROOT](https://root.cern) files from C++ without ROOT.
 
-NoROOTio writes files that ROOT and [uproot](https://github.com/scikit-hep/uproot5)
+NoROOTo writes files that ROOT and [uproot](https://github.com/scikit-hep/uproot5)
 read like any file ROOT wrote itself. It needs a C++17 compiler and, for
-compression, zlib (build with `-DNOROOTIO_ENABLE_ZLIB=OFF` to do without).
+compression, zlib (build with `-DNOROOTO_ENABLE_ZLIB=OFF` to do without).
 
 Supported today:
 
@@ -20,7 +20,7 @@ Not yet: other compression algorithms (zstd, LZ4, LZMA), `TTree`, reading files.
 ## Example
 
 ```cpp
-#include <noroot/NoROOTio.h>
+#include <noroot/NoROOTo.h>
 
 int main()
 {
@@ -53,11 +53,11 @@ are stored uncompressed, and objects over 16 MiB are compressed in blocks.
 ## Use with CMake
 
 ```cmake
-CPMAddPackage(NAME NoROOTio GIT_REPOSITORY <repository URL> GIT_TAG <tag>)
-target_link_libraries(my_target PRIVATE NoROOTio::NoROOTio)
+CPMAddPackage(NAME NoROOTo GIT_REPOSITORY <repository URL> GIT_TAG <tag>)
+target_link_libraries(my_target PRIVATE NoROOTo::NoROOTo)
 ```
 
-or, after installing it, `find_package(NoROOTio)`.
+or, after installing it, `find_package(NoROOTo)`.
 
 ## How it works
 

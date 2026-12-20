@@ -1,7 +1,7 @@
 // Writes a sample file for test/python/validate_uproot.py to check.
 // Usage: write_sample <output.root> [big] [none]
 
-#include <noroot/NoROOTio.h>
+#include <noroot/NoROOTo.h>
 
 #include <iostream>
 #include <string>
@@ -13,7 +13,7 @@ int main(int argc, char **argv)
         return 2;
     }
     noroot::FileOptions options;
-    options.title = "NoROOTio sample";
+    options.title = "NoROOTo sample";
     for (int i = 2; i < argc; ++i) {
         const std::string arg = argv[i];
         if (arg == "big")
