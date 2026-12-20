@@ -65,3 +65,8 @@ ctest --test-dir build/test
 
 If Python with `uproot` is available, the tests also read the written files
 back with uproot.
+
+## License
+
+MIT, see [LICENSE](LICENSE). `cmake/CPM.cmake` and `cmake/PackageProject.cmake`
+are bundled third-party files, also under the MIT license.
