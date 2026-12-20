@@ -1,4 +1,4 @@
-// Writes the histograms that test/src/Histogram.cpp rebuilds with NoROOTo, so the
+// Writes the histograms and parameters that the tests rebuild with NoROOTo, so the
 // test can check that NoROOTo serializes them exactly as ROOT does.
 //
 // Usage (needs ROOT, only when regenerating test/src/GoldenData.h):
@@ -37,5 +37,13 @@ void make_golden(const char *path = "golden.root")
     h3->SetEntries(5);
 
     file.Write();
+
+    TNamed("named", "a title").Write();
+    TParameter<Long64_t>("param_l", -1234567890123LL).Write();
+    TParameter<Int_t>("param_i", 42).Write();
+    TParameter<Double_t>("param_d", 2.5).Write();
+    TParameter<Float_t>("param_f", 0.5f).Write();
+    TParameter<Bool_t>("param_b", true).Write();
+
     file.Close();
 }

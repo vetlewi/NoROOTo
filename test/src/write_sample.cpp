@@ -93,6 +93,12 @@ int main(int argc, char **argv)
         tree.Fill();
     }
 
+    auto &meta = file.Mkdir("Metadata");
+    meta.Write(noroot::TNamed("OS.name", "an operating system"));
+    meta.Write(noroot::TParameter<std::int64_t>("RawEntries", 1234567890123LL));
+    meta.Write(noroot::TParameter("ratio", 0.25));
+    meta.Write(noroot::TParameter("ok", true));
+
     auto &ntuple = file.MakeNtuple("ntuple", "An ntuple", "x:y");
     for (int i = 0; i < 1000; ++i)
         ntuple.Fill(i, 2 * i);

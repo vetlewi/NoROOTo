@@ -33,9 +33,22 @@ def dependencies(streamer, known):
     return deps
 
 
+def stored_name(blob):
+    """The class name as written in a serialized TStreamerInfo.
+
+    uproot normalizes typedefs (TParameter<Long64_t> becomes TParameter<long long>),
+    but files, and the keys of objects, use the name ROOT wrote.
+    """
+    tag = b"TStreamerInfo\0"
+    pos = blob.index(tag) + len(tag) + 6 + 6 + 10  # TStreamerInfo and TNamed headers, TObject
+    n = blob[pos]
+    return blob[pos + 1 : pos + 1 + n].decode()
+
+
 def identifier(name, version):
-    """C++ identifier of a record's byte array; class names may contain '::'."""
-    return f"k{name.replace('::', '_')}_v{version}"
+    """C++ identifier of a record's byte array; class names may contain '::', '<>' and spaces."""
+    clean = "".join(c if c.isalnum() else "_" for c in name).strip("_")
+    return f"k{clean}_v{version}"
 
 
 def main(reference, output):
@@ -47,7 +60,7 @@ def main(reference, output):
             raise RuntimeError(f"{name} has several versions: {sorted(versions)}")
         ((version, streamer),) = versions.items()
         blob = uproot.serialization.serialize_object_any(streamer)
-        entries.append((name, version, dependencies(streamer, known), blob))
+        entries.append((stored_name(blob), version, dependencies(streamer, known), blob))
 
     entries.sort(key=lambda e: e[0])
 

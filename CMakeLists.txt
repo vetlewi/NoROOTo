@@ -16,6 +16,7 @@ add_library(NoROOTo
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Compress.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/File.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Histogram.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Parameter.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/StreamerInfoData.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Tree.cpp
 )

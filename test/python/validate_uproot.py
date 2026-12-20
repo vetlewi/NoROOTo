@@ -16,7 +16,8 @@ def check(path):
     f = uproot.open(path)
     assert set(f.keys()) == {
         "h1;1", "hv;1", "matrices;1", "matrices/2d;1", "matrices/2d/h2;1", "matrices/h3;1",
-        "matrices/large;1", "trees;1", "trees/events;1", "ntuple;1",
+        "matrices/large;1", "trees;1", "trees/events;1", "ntuple;1", "Metadata;1",
+        "Metadata/OS.name;1", "Metadata/RawEntries;1", "Metadata/ratio;1", "Metadata/ok;1",
     }, f.keys()
 
     h1 = f["h1"]
@@ -72,6 +73,10 @@ def check(path):
     assert ntuple.classname == "TNtuple"
     n = ntuple.arrays(library="np")
     np.testing.assert_array_equal(n["y"], 2 * np.arange(1000, dtype=np.float32))
+    assert f["Metadata/OS.name"].member("fTitle") == "an operating system"
+    assert f["Metadata/RawEntries"].member("fVal") == 1234567890123
+    assert f["Metadata/ratio"].member("fVal") == 0.25
+    assert f["Metadata/ok"].member("fVal") is True or f["Metadata/ok"].member("fVal") == 1
     print(f"{path}: ok")
 
 

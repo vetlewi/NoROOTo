@@ -14,6 +14,8 @@ Supported today:
   axis titles and drawing attributes
 - `TTree` and `TNtuple`, filled entry by entry as in ROOT, with branches of
   numbers, fixed and variable-size arrays (`x[n]/D`, `x[n][8]/i`) and strings
+- `TNamed` (a named string) and `TParameter<T>` (a named number) for
+  `Long64_t`, `int`, `double`, `float` and `bool`
 - nested directories, and several cycles of the same name
 - files larger than 2 GB (ROOT's 64-bit records are used where needed)
 - zlib compression, on by default at level 1 (setting 101, as ROOT's `TFile`),
@@ -86,6 +88,15 @@ the leaf list for numbers, arrays (`&array`, not `array`), `std::array` and
 Full baskets are written as the tree fills, so memory use stays small.
 `tree.Write()` writes what is filled so far as a new cycle, readable even if
 the program stops before the file is closed.
+
+## Metadata
+
+```cpp
+auto &meta = file.Mkdir("Metadata");
+meta.Write(noroot::TNamed("OS.name", "Linux"));
+meta.Write(noroot::TParameter<std::int64_t>("RawEntries", entries)); // TParameter<Long64_t>
+meta.Write(noroot::TParameter("ratio", 0.25));                       // TParameter<double>
+```
 
 ## Compression
 

@@ -43,6 +43,14 @@ void make_reference(const char *path = "reference.root")
     auto ntuple = new TNtuple("ntuple", "", "x");
     ntuple->Fill(0.f);
 
+    // TNamed and the TParameter types NoROOTo writes.
+    TNamed("named", "").Write();
+    TParameter<Long64_t>("l", 0).Write();
+    TParameter<Int_t>("i", 0).Write();
+    TParameter<Double_t>("d", 0).Write();
+    TParameter<Float_t>("f", 0).Write();
+    TParameter<Bool_t>("b", false).Write();
+
     file.Write();
     file.Close();
 }
