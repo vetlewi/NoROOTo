@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/norooto-readme-banner.svg" alt="NoROOTo: write ROOT files from C++, no ROOT required" width="100%">
+  <img src="docs/norooto_readme_banner.svg" alt="NoROOTo: write ROOT files from C++, no ROOT required" width="100%">
 </p>
 
 Write [ROOT](https://root.cern) files from C++ without ROOT.
