@@ -1,0 +1,7 @@
+# gcovr's Cobertura report marks a line "partial" when any of its branches was not
+# taken, and in C++ almost every line that can throw carries hidden exception
+# branches. Count such lines as covered, so the figure is line coverage, as gcovr
+# prints it in CI.
+parsers:
+  cobertura:
+    partials_as_hits: true
