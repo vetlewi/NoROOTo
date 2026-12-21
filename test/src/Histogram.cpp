@@ -49,6 +49,13 @@ TEST_CASE("Invalid histograms are rejected")
     CHECK_THROWS_AS(noroot::Axis(std::vector<double>{1.}), std::invalid_argument);
     CHECK_THROWS_AS(noroot::TH1D("h", "", noroot::Axis(std::vector<double>{0., 2., 1.})), std::invalid_argument);
 
+    noroot::Axis edges(std::vector<double>{0., 1., 2.});
+    edges.nbins = 3; // edges no longer nbins+1
+    CHECK_THROWS_AS(noroot::TH1D("h", "", edges), std::invalid_argument);
+
+    // 2002^3 cells is more than ROOT's 32-bit bin numbers hold; rejected before any allocation.
+    CHECK_THROWS_AS(noroot::TH3D("h", "", {2000, 0., 1.}, {2000, 0., 1.}, {2000, 0., 1.}), std::length_error);
+
     noroot::TH1D h("h", "", {5, 0., 1.});
     h.Contents().pop_back();
     CHECK_THROWS_AS(Serialize(h), std::invalid_argument);
