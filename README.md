@@ -2,6 +2,12 @@
   <img src="docs/norooto_readme_banner.svg" alt="NoROOTo: write ROOT files from C++, no ROOT required" width="100%">
 </p>
 
+<p align="center">
+  <a href="https://github.com/vetlewi/NoROOTo/actions/workflows/ci.yml"><img src="https://github.com/vetlewi/NoROOTo/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="https://github.com/vetlewi/NoROOTo/releases/latest"><img src="https://img.shields.io/github/v/release/vetlewi/NoROOTo" alt="Latest release"></a>
+  <a href="https://codecov.io/gh/vetlewi/NoROOTo"><img src="https://codecov.io/gh/vetlewi/NoROOTo/graph/badge.svg?branch=main" alt="Code coverage"></a>
+</p>
+
 Write [ROOT](https://root.cern) files from C++ without ROOT.
 
 NoROOTo writes files that ROOT and [uproot](https://github.com/scikit-hep/uproot5)

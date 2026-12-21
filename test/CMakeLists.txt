@@ -62,6 +62,14 @@ if(NOT TEST_INSTALLED_VERSION)
     endif()
 endif()
 
+# ---- Code coverage (GCC or Clang): measures the library as the tests use it ----
+
+option(ENABLE_TEST_COVERAGE "Build the library with coverage instrumentation" OFF)
+if(ENABLE_TEST_COVERAGE AND NOT TEST_INSTALLED_VERSION)
+    target_compile_options(NoROOTo PUBLIC -O0 -g --coverage)
+    target_link_options(NoROOTo PUBLIC --coverage)
+endif()
+
 enable_testing()
 
 include(${doctest_SOURCE_DIR}/scripts/cmake/doctest.cmake)
