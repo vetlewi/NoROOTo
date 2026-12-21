@@ -6,6 +6,7 @@
 #ifndef NOROOT_FILE_H
 #define NOROOT_FILE_H
 
+#include "noroot/Buffer.h"
 #include "noroot/Compression.h"
 
 #include <array>
@@ -33,6 +34,9 @@ struct FileOptions {
     bool force_64bit = false;
     //! How objects are compressed. Directory records and key lists are never compressed.
     Compression compression = Compression::Default();
+    //! Threads that compress the blocks of one large object (over 16 MB) in parallel.
+    /*! 0 uses every core, 1 compresses on the calling thread. The bytes written do not depend on it. */
+    unsigned compression_threads = 0;
 };
 
 //! A directory in a ROOT file (TDirectory). Owned by its File.
@@ -170,6 +174,9 @@ private:
     std::int32_t nbytes_free_ = 0;
     std::array<std::uint8_t, 16> uuid_{};
     std::set<std::string> classes_;
+    // Serializes objects written with Directory::Write(); kept between objects so large
+    // histograms do not allocate (and page in) a new buffer each time. Released by Close().
+    Buffer object_buffer_;
     std::unique_ptr<Directory> root_;
 };
 

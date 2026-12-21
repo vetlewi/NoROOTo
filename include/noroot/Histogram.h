@@ -118,6 +118,8 @@ protected:
 
     //! Validate axes and other sizes before writing.
     void Check(std::size_t contents_size) const;
+    // Throw std::invalid_argument unless there is one bin per cell.
+    void CheckSize(std::size_t contents_size) const;
 
     std::string name_;
     std::string title_;
@@ -141,6 +143,10 @@ public:
 
     H1(std::string name, std::string title, Axis x);
 
+    //! With the given bins, in the order Contents() has them; one per cell, or this throws std::invalid_argument.
+    /*! Lets a caller fill a buffer of its own and move it in (and out again with Contents()). */
+    H1(std::string name, std::string title, Axis x, std::vector<T> contents);
+
     [[nodiscard]] std::string ClassName() const override;
     void Stream(Buffer &buffer) const override;
 
@@ -163,6 +169,10 @@ public:
     using value_type = T;
 
     H2(std::string name, std::string title, Axis x, Axis y);
+
+    //! With the given bins, in the order Contents() has them; one per cell, or this throws std::invalid_argument.
+    /*! Lets a caller fill a buffer of its own and move it in (and out again with Contents()). */
+    H2(std::string name, std::string title, Axis x, Axis y, std::vector<T> contents);
 
     [[nodiscard]] std::string ClassName() const override;
     void Stream(Buffer &buffer) const override;
@@ -191,6 +201,10 @@ public:
     using value_type = T;
 
     H3(std::string name, std::string title, Axis x, Axis y, Axis z);
+
+    //! With the given bins, in the order Contents() has them; one per cell, or this throws std::invalid_argument.
+    /*! Lets a caller fill a buffer of its own and move it in (and out again with Contents()). */
+    H3(std::string name, std::string title, Axis x, Axis y, Axis z, std::vector<T> contents);
 
     [[nodiscard]] std::string ClassName() const override;
     void Stream(Buffer &buffer) const override;

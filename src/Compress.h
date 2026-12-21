@@ -23,10 +23,13 @@ void CheckCompression(const Compression &compression);
  * Each block holds at most kMaxBlockSize input bytes and starts with a 9-byte
  * header: algorithm tag (2), method (1), compressed size (3, little-endian),
  * uncompressed size (3, little-endian).
+ * Blocks are independent, so an object of several blocks is compressed by up to
+ * `threads` threads (0: one per core); the result is the same for any number.
  * \return The compressed bytes, or an empty vector if the object should be
  *         stored uncompressed (compression off, object small, or no gain).
  */
-std::vector<std::uint8_t> CompressObject(const std::uint8_t *data, std::size_t size, const Compression &compression);
+std::vector<std::uint8_t> CompressObject(const std::uint8_t *data, std::size_t size, const Compression &compression,
+                                         unsigned threads = 1);
 
 } // namespace noroot::detail
 

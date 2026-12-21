@@ -1,6 +1,9 @@
 #include "Compress.h"
 
 #include <algorithm>
+#include <atomic>
+#include <exception>
+#include <thread>
 #include <stdexcept>
 #include <string>
 
@@ -149,19 +152,73 @@ void CheckCompression(const Compression &compression)
         throw std::invalid_argument("noroot: zstd compression level must be between 0 and 22");
 }
 
-std::vector<std::uint8_t> CompressObject(const std::uint8_t *data, std::size_t size, const Compression &compression)
+std::vector<std::uint8_t> CompressObject(const std::uint8_t *data, std::size_t size, const Compression &compression,
+                                         unsigned threads)
 {
     std::vector<std::uint8_t> out;
     if (!compression.Enabled() || size <= kMinCompressSize)
         return out;
-    out.reserve(size / 2);
-    for (std::size_t offset = 0; offset < size; offset += kMaxBlockSize) {
-        const std::size_t n = std::min(kMaxBlockSize, size - offset);
-        if (!CompressBlock(data + offset, n, compression, out))
-            return {}; // like ROOT: if any block does not shrink, store the object as is
+
+    const std::size_t nblocks = (size + kMaxBlockSize - 1) / kMaxBlockSize;
+    if (threads == 0)
+        threads = std::max(1u, std::thread::hardware_concurrency());
+    const std::size_t nworkers = std::min<std::size_t>(threads, nblocks);
+
+    if (nworkers <= 1) {
+        out.reserve(size / 2);
+        for (std::size_t offset = 0; offset < size; offset += kMaxBlockSize) {
+            const std::size_t n = std::min(kMaxBlockSize, size - offset);
+            if (!CompressBlock(data + offset, n, compression, out))
+                return {}; // like ROOT: if any block does not shrink, store the object as is
+        }
+        return out.size() < size ? out : std::vector<std::uint8_t>();
     }
-    if (out.size() >= size)
+
+    // Each worker takes the next block, compresses it into its own scratch buffer and
+    // keeps an exact-size copy, so the blocks can be joined in order afterwards.
+    std::vector<std::vector<std::uint8_t>> blocks(nblocks);
+    std::atomic<std::size_t> next{0};
+    std::atomic<bool> shrinks{true};
+    std::vector<std::exception_ptr> errors(nworkers);
+    auto work = [&](std::size_t worker) {
+        try {
+            std::vector<std::uint8_t> scratch;
+            for (std::size_t i = next++; i < nblocks && shrinks; i = next++) {
+                const std::size_t offset = i * kMaxBlockSize;
+                scratch.clear();
+                if (!CompressBlock(data + offset, std::min(kMaxBlockSize, size - offset), compression, scratch)) {
+                    shrinks = false;
+                    return;
+                }
+                blocks[i].assign(scratch.begin(), scratch.end());
+            }
+        } catch (...) {
+            errors[worker] = std::current_exception();
+            shrinks = false;
+        }
+    };
+    std::vector<std::thread> pool;
+    pool.reserve(nworkers - 1);
+    for (std::size_t w = 1; w < nworkers; ++w)
+        pool.emplace_back(work, w);
+    work(0);
+    for (auto &t : pool)
+        t.join();
+    for (const auto &error : errors) {
+        if (error)
+            std::rethrow_exception(error);
+    }
+    if (!shrinks)
+        return {}; // like ROOT: if any block does not shrink, store the object as is
+
+    std::size_t total = 0;
+    for (const auto &block : blocks)
+        total += block.size();
+    if (total >= size)
         return {};
+    out.reserve(total);
+    for (const auto &block : blocks)
+        out.insert(out.end(), block.begin(), block.end());
     return out;
 }
 

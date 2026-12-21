@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.15)
-project(NoROOTo VERSION 0.3.0 LANGUAGES CXX)
+project(NoROOTo VERSION 0.4.0 LANGUAGES CXX)
 
 option(NOROOTO_ENABLE_ZLIB "Support zlib compression (needs zlib)" ON)
 option(NOROOTO_ENABLE_ZSTD "Support zstd compression if zstd is found" ON)
@@ -33,6 +33,11 @@ target_include_directories(NoROOTo
 )
 
 set(NOROOTO_DEPENDENCIES "")
+
+# Large objects are compressed on several threads.
+find_package(Threads REQUIRED)
+target_link_libraries(NoROOTo PRIVATE Threads::Threads)
+list(APPEND NOROOTO_DEPENDENCIES "Threads")
 if(NOROOTO_ENABLE_ZLIB)
     find_package(ZLIB REQUIRED)
     target_link_libraries(NoROOTo PRIVATE ZLIB::ZLIB)

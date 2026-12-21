@@ -94,6 +94,10 @@ public:
     //! Forget the contents, and the objects and classes written.
     void Clear();
 
+    //! Clear(), keeping the memory, and set a new displacement (see the constructor).
+    /*! For reusing one buffer for many objects without allocating it again. */
+    void Reset(std::size_t displacement);
+
 private:
     [[nodiscard]] std::uint32_t Tag(std::size_t position) const;
 

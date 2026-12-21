@@ -150,7 +150,8 @@ void Directory::WriteObject(const Object &object)
     key.cycle = cycle;
 
     // References inside the object count from the start of its key.
-    Buffer payload(file_.NextKeyLength(key));
+    Buffer &payload = file_.object_buffer_;
+    payload.Reset(file_.NextKeyLength(key));
     object.Stream(payload);
     for (const auto &name : payload.ClassesWritten())
         file_.Register(name);
@@ -277,7 +278,8 @@ std::vector<std::uint8_t> File::AppendKey(const Key &key, const Buffer &payload,
         throw std::length_error("noroot: object '" + key.name + "' is too large for a ROOT key");
     std::vector<std::uint8_t> compressed;
     if (compress)
-        compressed = detail::CompressObject(payload.Data().data(), payload.Size(), options_.compression);
+        compressed = detail::CompressObject(payload.Data().data(), payload.Size(), options_.compression,
+                                              options_.compression_threads);
     const std::uint8_t *data = compressed.empty() ? payload.Data().data() : compressed.data();
     const std::size_t stored = compressed.empty() ? payload.Size() : compressed.size();
 
@@ -485,6 +487,7 @@ void File::Close()
     if (!open_)
         return;
     open_ = false; // also on failure: the file cannot be continued
+    object_buffer_ = Buffer();
     WriteTrees(*root_);
     CloseDirectory(*root_);
     WriteStreamerInfo();
