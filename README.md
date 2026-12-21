@@ -1,4 +1,7 @@
-# NoROOTo
+<p align="center">
+  <img src="docs/norooto-banner.svg" width="100%"
+       alt="NoROOTo: Mamma mia, niente ROOT! Write ROOT histograms and trees from C++17. No ROOT required.">
+</p>
 
 Write [ROOT](https://root.cern) files from C++ without ROOT.
 
