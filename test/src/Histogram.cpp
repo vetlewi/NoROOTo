@@ -102,3 +102,46 @@ TEST_CASE("Histograms serialize exactly as ROOT does")
         CHECK(Serialize(h) == golden::h3);
     }
 }
+
+TEST_CASE("Histograms can be built from their bins")
+{
+    SUBCASE("TH1D")
+    {
+        std::vector<double> bins(12);
+        for (int i = 0; i < 12; ++i)
+            bins[i] = i * 1.5;
+        noroot::TH1D h("h1", "title one", {10, 0., 10., "x [keV]"}, bins);
+        h.entries = 42;
+        CHECK(Serialize(h) == golden::h1);
+    }
+    SUBCASE("TH2F")
+    {
+        std::vector<float> bins(5 * 6, 0.f);
+        bins[2 + 5 * 3] = 7;
+        noroot::TH2F h("h2", "matrix", {3, 0., 3.}, {4, -1., 1.}, bins);
+        h.option = "colz";
+        h.contour.assign(64, 0.);
+        h.YAxis().style.title_offset = 1.3f;
+        h.entries = 7;
+        CHECK(Serialize(h) == golden::h2);
+    }
+    SUBCASE("TH3D, and its bins moved out again")
+    {
+        std::vector<double> bins(4 * 4 * 5, 0.);
+        bins[1 + 4 * (2 + 4 * 3)] = 5;
+        const double *storage = bins.data();
+        noroot::TH3D h("h3", "cube", {2, 0., 2.}, {2, 0., 2.}, {3, 0., 3.}, std::move(bins));
+        h.entries = 5;
+        CHECK(Serialize(h) == golden::h3);
+        std::vector<double> back = std::move(h.Contents());
+        CHECK(back.data() == storage); // moved, not copied
+    }
+    SUBCASE("The wrong number of bins is rejected")
+    {
+        CHECK_THROWS_AS(noroot::TH1D("h", "", {10, 0., 10.}, std::vector<double>(11)), std::invalid_argument);
+        CHECK_THROWS_AS(noroot::TH2D("h", "", {3, 0., 3.}, {4, 0., 4.}, std::vector<double>(5 * 6 + 1)),
+                        std::invalid_argument);
+        CHECK_THROWS_AS(noroot::TH3I("h", "", {1, 0., 1.}, {1, 0., 1.}, {1, 0., 1.}, std::vector<std::int32_t>(26)),
+                        std::invalid_argument);
+    }
+}

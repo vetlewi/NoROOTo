@@ -129,6 +129,13 @@ std::size_t HistogramBase::GetNcells() const
     return n;
 }
 
+void HistogramBase::CheckSize(std::size_t contents_size) const
+{
+    if (contents_size != GetNcells())
+        throw std::invalid_argument("noroot: histogram '" + name_ + "' was given " + std::to_string(contents_size) +
+                                    " bins, expected " + std::to_string(GetNcells()));
+}
+
 void HistogramBase::Check(std::size_t contents_size) const
 {
     for (int i = 0; i < dimension_; ++i)
@@ -204,6 +211,13 @@ H1<T>::H1(std::string name, std::string title, Axis x)
 }
 
 template <typename T>
+H1<T>::H1(std::string name, std::string title, Axis x, std::vector<T> contents)
+    : HistogramBase(1, std::move(name), std::move(title), std::move(x), Axis(), Axis()), contents_(std::move(contents))
+{
+    CheckSize(contents_.size());
+}
+
+template <typename T>
 std::string H1<T>::ClassName() const
 {
     return std::string("TH1") + detail::HistogramTraits<T>::suffix;
@@ -224,6 +238,14 @@ template <typename T>
 H2<T>::H2(std::string name, std::string title, Axis x, Axis y)
     : HistogramBase(2, std::move(name), std::move(title), std::move(x), std::move(y), Axis()), contents_(GetNcells(), T())
 {
+}
+
+template <typename T>
+H2<T>::H2(std::string name, std::string title, Axis x, Axis y, std::vector<T> contents)
+    : HistogramBase(2, std::move(name), std::move(title), std::move(x), std::move(y), Axis()),
+      contents_(std::move(contents))
+{
+    CheckSize(contents_.size());
 }
 
 template <typename T>
@@ -254,6 +276,14 @@ H3<T>::H3(std::string name, std::string title, Axis x, Axis y, Axis z)
     : HistogramBase(3, std::move(name), std::move(title), std::move(x), std::move(y), std::move(z)),
       contents_(GetNcells(), T())
 {
+}
+
+template <typename T>
+H3<T>::H3(std::string name, std::string title, Axis x, Axis y, Axis z, std::vector<T> contents)
+    : HistogramBase(3, std::move(name), std::move(title), std::move(x), std::move(y), std::move(z)),
+      contents_(std::move(contents))
+{
+    CheckSize(contents_.size());
 }
 
 template <typename T>

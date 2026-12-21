@@ -33,6 +33,11 @@ target_include_directories(NoROOTo
 )
 
 set(NOROOTO_DEPENDENCIES "")
+
+# Large objects are compressed on several threads.
+find_package(Threads REQUIRED)
+target_link_libraries(NoROOTo PRIVATE Threads::Threads)
+list(APPEND NOROOTO_DEPENDENCIES "Threads")
 if(NOROOTO_ENABLE_ZLIB)
     find_package(ZLIB REQUIRED)
     target_link_libraries(NoROOTo PRIVATE ZLIB::ZLIB)

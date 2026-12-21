@@ -304,6 +304,44 @@ TEST_CASE("Compression")
     }
 }
 
+TEST_CASE("Compressed bytes do not depend on the number of compression threads")
+{
+    TempFile tmp;
+    // About 80 MB, so five blocks.
+    noroot::TH1F large("large", "", {20000000, 0., 1.});
+    for (std::size_t i = 0; i < large.Contents().size(); i += 7)
+        large.Contents()[i] = static_cast<float>(i % 101);
+
+    for (const auto &compression : TestedCompressions()) {
+        CAPTURE(compression.Settings());
+        std::vector<std::uint8_t> reference;
+        for (const unsigned threads : {1u, 3u, 0u}) {
+            CAPTURE(threads);
+            {
+                noroot::FileOptions options;
+                options.compression = compression;
+                options.compression_threads = threads;
+                noroot::File file(tmp.path.string(), options);
+                file.Write(large);
+            }
+            reader::File f(tmp.path);
+            const auto keys = f.Keys(f.TopDirectory());
+            REQUIRE(keys.size() == 1);
+            REQUIRE(f.Compressed(keys[0]));
+            const auto begin = f.data.begin() + keys[0].seek + keys[0].keylen;
+            const std::vector<std::uint8_t> stored(begin, begin + (keys[0].nbytes - keys[0].keylen));
+            if (reference.empty()) {
+                reference = stored;
+                f.blocks_read = 0;
+                CHECK(f.Payload(keys[0]) == Serialize(large));
+                CHECK(f.blocks_read == 5);
+            } else {
+                CHECK(stored == reference);
+            }
+        }
+    }
+}
+
 #ifdef NOROOT_TEST_HAVE_ZLIB
 TEST_CASE("Objects that do not shrink are stored as they are")
 {

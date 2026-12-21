@@ -42,26 +42,46 @@ void Buffer::WriteF64(double v)
     WriteU64(bits);
 }
 
-void Buffer::WriteArray(const double *v, std::size_t n)
+namespace {
+
+// Store values big-endian. Written byte by byte so it does not depend on the host's
+// byte order; compilers turn each store into a single byte swap.
+void StoreBigEndian(std::uint8_t *p, std::uint32_t v)
 {
-    data_.reserve(data_.size() + 8 * n);
-    for (std::size_t i = 0; i < n; ++i)
-        WriteF64(v[i]);
+    p[0] = static_cast<std::uint8_t>(v >> 24);
+    p[1] = static_cast<std::uint8_t>(v >> 16);
+    p[2] = static_cast<std::uint8_t>(v >> 8);
+    p[3] = static_cast<std::uint8_t>(v);
 }
 
-void Buffer::WriteArray(const float *v, std::size_t n)
+void StoreBigEndian(std::uint8_t *p, std::uint64_t v)
 {
-    data_.reserve(data_.size() + 4 * n);
-    for (std::size_t i = 0; i < n; ++i)
-        WriteF32(v[i]);
+    StoreBigEndian(p, static_cast<std::uint32_t>(v >> 32));
+    StoreBigEndian(p + 4, static_cast<std::uint32_t>(v));
 }
 
-void Buffer::WriteArray(const std::int32_t *v, std::size_t n)
+// Append n values of T, each as its bit pattern U, big-endian.
+template <typename U, typename T>
+void AppendBigEndian(std::vector<std::uint8_t> &data, const T *v, std::size_t n)
 {
-    data_.reserve(data_.size() + 4 * n);
-    for (std::size_t i = 0; i < n; ++i)
-        WriteI32(v[i]);
+    static_assert(sizeof(U) == sizeof(T));
+    const std::size_t start = data.size();
+    data.resize(start + sizeof(U) * n);
+    std::uint8_t *out = data.data() + start;
+    for (std::size_t i = 0; i < n; ++i) {
+        U bits;
+        std::memcpy(&bits, v + i, sizeof(bits));
+        StoreBigEndian(out + sizeof(U) * i, bits);
+    }
 }
+
+} // namespace
+
+void Buffer::WriteArray(const double *v, std::size_t n) { AppendBigEndian<std::uint64_t>(data_, v, n); }
+
+void Buffer::WriteArray(const float *v, std::size_t n) { AppendBigEndian<std::uint32_t>(data_, v, n); }
+
+void Buffer::WriteArray(const std::int32_t *v, std::size_t n) { AppendBigEndian<std::uint32_t>(data_, v, n); }
 
 void Buffer::WriteBytes(const void *data, std::size_t n)
 {
@@ -153,6 +173,12 @@ void Buffer::Clear()
     data_.clear();
     classes_.clear();
     objects_.clear();
+}
+
+void Buffer::Reset(std::size_t displacement)
+{
+    Clear();
+    displacement_ = displacement;
 }
 
 void Buffer::PatchU32(std::size_t position, std::uint32_t v)
