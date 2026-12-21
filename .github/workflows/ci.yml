@@ -58,3 +58,45 @@ jobs:
         run: |
           cd build
           ctest --build-config Debug
+
+  coverage:
+    name: coverage
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/cache@v5
+        with:
+          path: "**/cpm_modules"
+          key: coverage-cpm-modules-${{ hashFiles('**/CMakeLists.txt', '**/*.cmake') }}
+
+      - name: install zlib and zstd
+        run: sudo apt-get update && sudo apt-get install -y zlib1g-dev libzstd-dev
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.x"
+
+      - name: install uproot and gcovr
+        run: python -m pip install uproot numpy gcovr
+
+      - name: configure
+        run: cmake -Stest -Bbuild -DCMAKE_BUILD_TYPE=Debug -DENABLE_TEST_COVERAGE=ON -DPython3_EXECUTABLE=$(which python)
+
+      - name: build
+        run: cmake --build build -j4
+
+      - name: test
+        run: |
+          cd build
+          ctest --build-config Debug
+
+      - name: collect coverage
+        run: gcovr --root . --filter 'include/' --filter 'src/' --xml coverage.xml --print-summary build
+
+      - uses: codecov/codecov-action@v5
+        with:
+          files: coverage.xml
+          token: ${{ secrets.CODECOV_TOKEN }}
+          fail_ci_if_error: false
