@@ -81,6 +81,48 @@ void make_golden_tree()
     nt->Fill(1, 2);
     nt->Fill(3, 4);
 
+    // Variable arrays counted by every other integer leaf type.
+    auto counts = new TTree("counts", "count leaves of every integer type");
+    Char_t cb = 0;
+    UChar_t cub = 0;
+    Short_t cs = 0;
+    UShort_t cus = 0;
+    UInt_t cui = 0;
+    Long64_t cl = 0;
+    ULong64_t cul = 0;
+    Float_t ab[3], aub[3], as[3], aus[3], aui[3], al[3], aul[3];
+    counts->Branch("cb", &cb, "cb/B");
+    counts->Branch("ab", ab, "ab[cb]/F");
+    counts->Branch("cub", &cub, "cub/b");
+    counts->Branch("aub", aub, "aub[cub]/F");
+    counts->Branch("cs", &cs, "cs/S");
+    counts->Branch("as", as, "as[cs]/F");
+    counts->Branch("cus", &cus, "cus/s");
+    counts->Branch("aus", aus, "aus[cus]/F");
+    counts->Branch("cui", &cui, "cui/i");
+    counts->Branch("aui", aui, "aui[cui]/F");
+    counts->Branch("cl", &cl, "cl/L");
+    counts->Branch("al", al, "al[cl]/F");
+    counts->Branch("cul", &cul, "cul/l");
+    counts->Branch("aul", aul, "aul[cul]/F");
+    for (int i = 0; i < 6; ++i) {
+        const int c = i % 4;
+        cb = cub = cs = cus = cui = cl = cul = c;
+        for (int j = 0; j < c; ++j)
+            ab[j] = aub[j] = as[j] = aus[j] = aui[j] = al[j] = aul[j] = i + 0.25f * j;
+        counts->Fill();
+    }
+
+    // More entries in a basket than its entry offsets hold at first (1000): ROOT
+    // sizes the offsets of the next baskets from it.
+    auto many = new TTree("many", "many entries per basket");
+    char word[4];
+    many->Branch("word", word, "word/C", 12000);
+    for (int i = 0; i < 1300; ++i) {
+        snprintf(word, sizeof word, "%c", 'a' + i % 26);
+        many->Fill();
+    }
+
     file.Write();
     file.Close();
 }

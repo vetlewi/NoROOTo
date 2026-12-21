@@ -220,6 +220,12 @@ TEST_CASE("Invalid compression settings are rejected")
         options.compression.level = 1;
         CHECK_THROWS_AS(noroot::File(tmp.path.string(), options), std::invalid_argument);
     }
+
+    // An algorithm ROOT knows but NoROOTo does not write (4 is LZ4).
+    const auto lz4 = static_cast<noroot::Compression::Algorithm>(4);
+    CHECK_FALSE(noroot::Compression::Available(lz4));
+    options.compression = {lz4, 1};
+    CHECK_THROWS_AS(noroot::File(tmp.path.string(), options), std::invalid_argument);
 }
 
 namespace {
@@ -381,6 +387,48 @@ TEST_CASE("Objects that do not shrink are stored as they are")
     CHECK_FALSE(f.Compressed(keys[1])); // 256 bytes: too small to compress, as in ROOT
 }
 #endif
+
+TEST_CASE("Large objects that do not shrink are stored as they are, with any algorithm and threads")
+{
+    // About 20 MB of random bytes: two compression blocks, neither of which shrinks.
+    struct Noise : noroot::Object {
+        std::string ClassName() const override { return "TH1D"; }
+        std::string GetName() const override { return "noise"; }
+        std::string GetTitle() const override { return ""; }
+        void Stream(noroot::Buffer &b) const override
+        {
+            std::mt19937 rng(11);
+            for (int i = 0; i < 5000000; ++i)
+                b.WriteU32(static_cast<std::uint32_t>(rng()));
+        }
+    };
+    const Noise noise;
+    const auto bytes = Serialize(noise);
+    REQUIRE(bytes.size() > 0xffffff);
+
+    for (const auto compression : {noroot::Compression::ZLIB(1), noroot::Compression::ZSTD(3)}) {
+        if (!noroot::Compression::Available(compression.algorithm))
+            continue;
+        for (const unsigned threads : {1u, 3u}) {
+            CAPTURE(compression.Settings());
+            CAPTURE(threads);
+            TempFile tmp;
+            {
+                noroot::FileOptions options;
+                options.compression = compression;
+                options.compression_threads = threads;
+                noroot::File file(tmp.path.string(), options);
+                file.Write(noise);
+            }
+            reader::File f(tmp.path);
+            const auto keys = f.Keys(f.TopDirectory());
+            REQUIRE(keys.size() == 1);
+            CHECK_FALSE(f.Compressed(keys[0]));
+            CHECK(keys[0].objlen == static_cast<std::int32_t>(bytes.size()));
+            CHECK(f.Payload(keys[0]) == bytes);
+        }
+    }
+}
 
 TEST_CASE("Compression settings as ROOT numbers them")
 {

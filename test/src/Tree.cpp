@@ -139,6 +139,52 @@ void WriteGoldenTrees(noroot::File &file)
     auto &nt = file.MakeNtuple("nt", "ntuple", "x:y");
     nt.Fill(1, 2);
     nt.Fill(3.f, 4.f);
+
+    auto &counts = file.MakeTree("counts", "count leaves of every integer type");
+    std::int8_t cb = 0;
+    std::uint8_t cub = 0;
+    short cs = 0;
+    std::uint16_t cus = 0;
+    std::uint32_t cui = 0;
+    std::int64_t cl = 0;
+    std::uint64_t cul = 0;
+    float ab[3], aub[3], as[3], aus[3], aui[3], al[3], aul[3];
+    counts.Branch("cb", &cb);
+    counts.Branch("ab", ab, "ab[cb]/F");
+    counts.Branch("cub", &cub);
+    counts.Branch("aub", aub, "aub[cub]/F");
+    counts.Branch("cs", &cs);
+    counts.Branch("as", as, "as[cs]/F");
+    counts.Branch("cus", &cus);
+    counts.Branch("aus", aus, "aus[cus]/F");
+    counts.Branch("cui", &cui);
+    counts.Branch("aui", aui, "aui[cui]/F");
+    counts.Branch("cl", &cl);
+    counts.Branch("al", al, "al[cl]/F");
+    counts.Branch("cul", &cul);
+    counts.Branch("aul", aul, "aul[cul]/F");
+    for (int i = 0; i < 6; ++i) {
+        const int c = i % 4;
+        cb = static_cast<std::int8_t>(c);
+        cub = static_cast<std::uint8_t>(c);
+        cs = static_cast<short>(c);
+        cus = static_cast<std::uint16_t>(c);
+        cui = static_cast<std::uint32_t>(c);
+        cl = c;
+        cul = static_cast<std::uint64_t>(c);
+        for (int j = 0; j < c; ++j)
+            ab[j] = aub[j] = as[j] = aus[j] = aui[j] = al[j] = aul[j] = static_cast<float>(i) + 0.25f * static_cast<float>(j);
+        counts.Fill();
+    }
+
+    // Over 1000 entries in the first basket: the entry offsets of the next one grow.
+    auto &many = file.MakeTree("many", "many entries per basket");
+    char word[4];
+    many.Branch("word", word, "word/C", 12000);
+    for (int i = 0; i < 1300; ++i) {
+        std::snprintf(word, sizeof word, "%c", 'a' + i % 26);
+        many.Fill();
+    }
 }
 
 } // namespace
@@ -292,6 +338,12 @@ TEST_CASE("Invalid branches are rejected")
     CHECK_THROWS_AS(t.Branch("a", &n, "a[2]/C"), std::invalid_argument);    // string arrays
     CHECK_THROWS_AS(t.Branch("a", static_cast<int *>(nullptr), "a/I"), std::invalid_argument);
     CHECK_THROWS_AS(t.Branch("", &n), std::invalid_argument);
+    CHECK_THROWS_AS(t.Branch("a", &n, "a b/I"), std::invalid_argument);     // invalid leaf names
+    CHECK_THROWS_AS(t.Branch("a", &n, "a]/I"), std::invalid_argument);
+    CHECK_THROWS_AS(t.Branch("a", x, "a[1n]/F"), std::invalid_argument);   // count name starts with a digit
+    CHECK_THROWS_AS(t.Branch("a", &n, "a/I", 0), std::invalid_argument);   // basket size
+    CHECK_THROWS_AS(t.Branch("a", &n, "a/I", -1), std::invalid_argument);
+    CHECK_THROWS_AS(file.MakeTree(""), std::invalid_argument);
 
     t.Branch("n", &n);
     t.Branch("d", &d);

@@ -362,8 +362,16 @@ public:
     //! Append the current value as a new entry of the open basket.
     void Fill()
     {
-        if (entry_offset_len_ > 0)
+        if (entry_offset_len_ > 0) {
+            // As TBasket::Update: double the entry offsets when full, and in the first ten
+            // baskets let the branch's offset length follow.
+            if (static_cast<std::int32_t>(offsets_.size()) + 1 >= nevbufsize_) {
+                nevbufsize_ = std::max<std::int32_t>(10, 2 * nevbufsize_);
+                if (basket_bytes_.size() < 10)
+                    entry_offset_len_ = nevbufsize_;
+            }
             offsets_.push_back(static_cast<std::int32_t>(keylen_ + data_.size()));
+        }
         const std::size_t before = data_.size();
         leaf_->Fill(data_);
         last_entry_ = data_.size() - before;
@@ -372,12 +380,13 @@ public:
             throw std::length_error("noroot::TTree::Fill: basket of '" + name_ + "' exceeds 2 GB");
     }
 
-    //! Should the open basket be written before the next entry? (As ROOT, expect the next entry as large as the last.)
+    //! Should the open basket be written before the next entry? As TBranch::FillImpl: expect the
+    //! next entry as large as the last, and count the entry offsets twice.
     [[nodiscard]] bool BasketFull() const
     {
         std::size_t size = static_cast<std::size_t>(keylen_) + data_.size() + last_entry_;
         if (entry_offset_len_ > 0)
-            size += 4 * (offsets_.size() + 2);
+            size += 2 * 4 * offsets_.size();
         return size >= static_cast<std::size_t>(basket_size_);
     }
 
