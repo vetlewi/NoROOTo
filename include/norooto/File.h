@@ -50,17 +50,24 @@ public:
     [[nodiscard]] const std::string &GetTitle() const { return title_; }
 
     //! Get or create a subdirectory. A path like "a/b" creates every missing level.
-    /*! \param title Title of the last level when it is created; defaults to its name. */
+    /*!
+     * \param title Title of the last level when it is created; defaults to its name.
+     * \throws std::invalid_argument if an object or tree in the way has the name of a level.
+     */
     Directory &Mkdir(const std::string &path, const std::string &title = "");
 
     //! Write an object in this directory now, under its name.
-    /*! Writing the same name again adds a new cycle, as ROOT does. */
+    /*!
+     * Writing the same name again adds a new cycle, as ROOT does.
+     * \throws std::invalid_argument if a subdirectory has that name.
+     * \throws std::length_error if the name is too long for a ROOT key (about 32 kB with the title).
+     */
     void Write(const Object &object);
 
     //! Create a tree in this directory. The directory owns it.
     /*!
      * The tree is written when the file closes, or earlier with TTree::Write().
-     * \throws std::invalid_argument if the directory already has a tree of that name.
+     * \throws std::invalid_argument if the directory already has a tree or subdirectory of that name.
      */
     TTree &MakeTree(const std::string &name, const std::string &title = "");
 
@@ -74,6 +81,9 @@ private:
     Directory(File &file, Directory *parent, std::string name, std::string title);
 
     void WriteObject(const Object &object);
+    [[nodiscard]] bool HasSubdirectory(const std::string &name) const;
+    // An object already written, or a tree, which may not be written yet.
+    [[nodiscard]] bool HasObject(const std::string &name) const;
     void CheckTreeName(const std::string &name) const;
 
     File &file_;
