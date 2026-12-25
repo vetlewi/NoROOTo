@@ -77,7 +77,7 @@ def main(reference, output):
     out.append("")
     out.append('#include "StreamerInfoData.h"')
     out.append("")
-    out.append("namespace noroot::detail {")
+    out.append("namespace norooto::detail {")
     out.append("")
     out.append("namespace {")
     for name, version, _, blob in entries:
@@ -98,7 +98,7 @@ def main(reference, output):
     out.append("    return records;")
     out.append("}")
     out.append("")
-    out.append("} // namespace noroot::detail")
+    out.append("} // namespace norooto::detail")
     out.append("")
 
     with open(output, "w") as f:

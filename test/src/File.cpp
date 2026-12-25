@@ -1,5 +1,5 @@
 #include <doctest/doctest.h>
-#include <noroot/NoROOTo.h>
+#include <norooto/NoROOTo.h>
 
 #include "Reader.h"
 
@@ -17,7 +17,7 @@ struct TempFile {
     TempFile()
     {
         std::random_device rd;
-        path = fs::temp_directory_path() / ("noroot-test-" + std::to_string(rd()) + ".root");
+        path = fs::temp_directory_path() / ("norooto-test-" + std::to_string(rd()) + ".root");
     }
     ~TempFile()
     {
@@ -26,14 +26,14 @@ struct TempFile {
     }
 };
 
-std::vector<std::uint8_t> Serialize(const noroot::Object &object)
+std::vector<std::uint8_t> Serialize(const norooto::Object &object)
 {
-    noroot::Buffer b;
+    norooto::Buffer b;
     object.Stream(b);
     return b.Data();
 }
 
-void CheckLayout(const reader::File &f, bool big, int compress = noroot::Compression::Default().Settings())
+void CheckLayout(const reader::File &f, bool big, int compress = norooto::Compression::Default().Settings())
 {
     const auto h = f.ReadHeader();
     CHECK(h.begin == 100);
@@ -62,18 +62,18 @@ void CheckLayout(const reader::File &f, bool big, int compress = noroot::Compres
 TEST_CASE("A file with histograms in nested directories")
 {
     TempFile tmp;
-    noroot::TH1D h1("h1", "one", {10, 0., 10.});
+    norooto::TH1D h1("h1", "one", {10, 0., 10.});
     h1.At(3) = 4.;
-    noroot::TH2F h2("h2", "two", {3, 0., 3.}, {2, 0., 2.});
-    noroot::TH3I h3("h3", "three", {2, 0., 2.}, {2, 0., 2.}, {2, 0., 2.});
+    norooto::TH2F h2("h2", "two", {3, 0., 3.}, {2, 0., 2.});
+    norooto::TH3I h3("h3", "three", {2, 0., 2.}, {2, 0., 2.}, {2, 0., 2.});
 
     for (const bool big : {false, true}) {
         CAPTURE(big);
         {
-            noroot::FileOptions options;
+            norooto::FileOptions options;
             options.title = "test file";
             options.force_64bit = big;
-            noroot::File file(tmp.path.string(), options);
+            norooto::File file(tmp.path.string(), options);
             file.Write(h1);
             auto &b = file.Mkdir("a/b", "B title");
             b.Write(h2);
@@ -124,8 +124,8 @@ TEST_CASE("StreamerInfo lists exactly the classes needed")
 {
     TempFile tmp;
     {
-        noroot::File file(tmp.path.string());
-        file.Write(noroot::TH1D("h", "", {1, 0., 1.}));
+        norooto::File file(tmp.path.string());
+        file.Write(norooto::TH1D("h", "", {1, 0., 1.}));
     }
     reader::File f(tmp.path);
     const auto h = f.ReadHeader();
@@ -142,8 +142,8 @@ TEST_CASE("Writing a name twice adds a cycle")
 {
     TempFile tmp;
     {
-        noroot::File file(tmp.path.string());
-        noroot::TH1D h("h", "", {1, 0., 1.});
+        norooto::File file(tmp.path.string());
+        norooto::TH1D h("h", "", {1, 0., 1.});
         file.Write(h);
         h.At(1) = 1.;
         file.Write(h);
@@ -160,7 +160,7 @@ TEST_CASE("Writing a name twice adds a cycle")
 TEST_CASE("An empty file is valid")
 {
     TempFile tmp;
-    noroot::File(tmp.path.string()).Close();
+    norooto::File(tmp.path.string()).Close();
     reader::File f(tmp.path);
     CheckLayout(f, false);
     CHECK(f.Keys(f.TopDirectory()).empty());
@@ -169,13 +169,13 @@ TEST_CASE("An empty file is valid")
 TEST_CASE("Misuse is reported")
 {
     TempFile tmp;
-    noroot::File file(tmp.path.string());
+    norooto::File file(tmp.path.string());
 
-    struct Unknown : noroot::Object {
+    struct Unknown : norooto::Object {
         std::string ClassName() const override { return "TUnknown"; }
         std::string GetName() const override { return "t"; }
         std::string GetTitle() const override { return ""; }
-        void Stream(noroot::Buffer &) const override {}
+        void Stream(norooto::Buffer &) const override {}
     };
     CHECK_THROWS_AS(file.Write(Unknown()), std::invalid_argument);
     CHECK_THROWS_AS(file.Mkdir(""), std::invalid_argument);
@@ -184,21 +184,21 @@ TEST_CASE("Misuse is reported")
     auto &dir = file.Mkdir("d");
     file.Close();
     CHECK_FALSE(file.IsOpen());
-    CHECK_THROWS_AS(file.Write(noroot::TH1D("h", "", {1, 0., 1.})), std::logic_error);
+    CHECK_THROWS_AS(file.Write(norooto::TH1D("h", "", {1, 0., 1.})), std::logic_error);
     CHECK_THROWS_AS(dir.Mkdir("e"), std::logic_error);
     CHECK_NOTHROW(file.Close());
 
-    CHECK_THROWS_AS(noroot::File("/nonexistent-directory/x.root"), std::runtime_error);
+    CHECK_THROWS_AS(norooto::File("/nonexistent-directory/x.root"), std::runtime_error);
 }
 
 TEST_CASE("Uncompressed files")
 {
     TempFile tmp;
-    noroot::TH1D h("h", "", {1000, 0., 1.});
+    norooto::TH1D h("h", "", {1000, 0., 1.});
     {
-        noroot::FileOptions options;
-        options.compression = noroot::Compression::None();
-        noroot::File file(tmp.path.string(), options);
+        norooto::FileOptions options;
+        options.compression = norooto::Compression::None();
+        norooto::File file(tmp.path.string(), options);
         file.Write(h);
     }
     reader::File f(tmp.path);
@@ -212,38 +212,38 @@ TEST_CASE("Uncompressed files")
 TEST_CASE("Invalid compression settings are rejected")
 {
     TempFile tmp;
-    noroot::FileOptions options;
-    options.compression = noroot::Compression::ZLIB(10);
-    if (noroot::Compression::Available(noroot::Compression::Algorithm::kZLIB)) {
-        CHECK_THROWS_AS(noroot::File(tmp.path.string(), options), std::invalid_argument);
+    norooto::FileOptions options;
+    options.compression = norooto::Compression::ZLIB(10);
+    if (norooto::Compression::Available(norooto::Compression::Algorithm::kZLIB)) {
+        CHECK_THROWS_AS(norooto::File(tmp.path.string(), options), std::invalid_argument);
     } else {
         options.compression.level = 1;
-        CHECK_THROWS_AS(noroot::File(tmp.path.string(), options), std::invalid_argument);
+        CHECK_THROWS_AS(norooto::File(tmp.path.string(), options), std::invalid_argument);
     }
 
     // An algorithm ROOT knows but NoROOTo does not write (4 is LZ4).
-    const auto lz4 = static_cast<noroot::Compression::Algorithm>(4);
-    CHECK_FALSE(noroot::Compression::Available(lz4));
+    const auto lz4 = static_cast<norooto::Compression::Algorithm>(4);
+    CHECK_FALSE(norooto::Compression::Available(lz4));
     options.compression = {lz4, 1};
-    CHECK_THROWS_AS(noroot::File(tmp.path.string(), options), std::invalid_argument);
+    CHECK_THROWS_AS(norooto::File(tmp.path.string(), options), std::invalid_argument);
 }
 
 namespace {
 
 // The algorithms this build can both write and (in the test reader) read back.
-std::vector<noroot::Compression> TestedCompressions()
+std::vector<norooto::Compression> TestedCompressions()
 {
-    std::vector<noroot::Compression> out;
-#ifdef NOROOT_TEST_HAVE_ZLIB
-    if (noroot::Compression::Available(noroot::Compression::Algorithm::kZLIB)) {
-        out.push_back(noroot::Compression::ZLIB(1));
-        out.push_back(noroot::Compression::ZLIB(9));
+    std::vector<norooto::Compression> out;
+#ifdef NOROOTO_TEST_HAVE_ZLIB
+    if (norooto::Compression::Available(norooto::Compression::Algorithm::kZLIB)) {
+        out.push_back(norooto::Compression::ZLIB(1));
+        out.push_back(norooto::Compression::ZLIB(9));
     }
 #endif
-#ifdef NOROOT_TEST_HAVE_ZSTD
-    if (noroot::Compression::Available(noroot::Compression::Algorithm::kZSTD)) {
-        out.push_back(noroot::Compression::ZSTD(5));
-        out.push_back(noroot::Compression::ZSTD(19));
+#ifdef NOROOTO_TEST_HAVE_ZSTD
+    if (norooto::Compression::Available(norooto::Compression::Algorithm::kZSTD)) {
+        out.push_back(norooto::Compression::ZSTD(5));
+        out.push_back(norooto::Compression::ZSTD(19));
     }
 #endif
     return out;
@@ -255,28 +255,28 @@ TEST_CASE("Compression")
 {
     TempFile tmp;
 
-    noroot::TH1D sparse("sparse", "mostly empty", {10000, 0., 1.});
+    norooto::TH1D sparse("sparse", "mostly empty", {10000, 0., 1.});
     sparse.At(10) = 3.;
-    noroot::TH1D tiny("tiny", "", {1, 0., 1.});
-    noroot::TH1D noise("noise", "", {1000, 0., 1.});
+    norooto::TH1D tiny("tiny", "", {1, 0., 1.});
+    norooto::TH1D noise("noise", "", {1000, 0., 1.});
     std::mt19937_64 rng(1);
     for (auto &v : noise.Contents())
         v = std::uniform_real_distribution<double>(0., 1.)(rng);
     // Over 16 MiB, so it needs two blocks.
-    noroot::TH1F large("large", "", {5000000, 0., 1.});
+    norooto::TH1F large("large", "", {5000000, 0., 1.});
     for (std::size_t i = 0; i < large.Contents().size(); i += 3)
         large.Contents()[i] = static_cast<float>(i % 97);
 
     for (const auto &compression : TestedCompressions()) {
         CAPTURE(compression.Settings());
-        const std::string tag = compression.algorithm == noroot::Compression::Algorithm::kZLIB ? "ZL" : "ZS";
+        const std::string tag = compression.algorithm == norooto::Compression::Algorithm::kZLIB ? "ZL" : "ZS";
         for (const bool big : {false, true}) {
             CAPTURE(big);
             {
-                noroot::FileOptions options;
+                norooto::FileOptions options;
                 options.compression = compression;
                 options.force_64bit = big;
-                noroot::File file(tmp.path.string(), options);
+                norooto::File file(tmp.path.string(), options);
                 file.Write(sparse);
                 file.Write(tiny);
                 file.Write(noise);
@@ -314,7 +314,7 @@ TEST_CASE("Compressed bytes do not depend on the number of compression threads")
 {
     TempFile tmp;
     // About 80 MB, so five blocks.
-    noroot::TH1F large("large", "", {20000000, 0., 1.});
+    norooto::TH1F large("large", "", {20000000, 0., 1.});
     for (std::size_t i = 0; i < large.Contents().size(); i += 7)
         large.Contents()[i] = static_cast<float>(i % 101);
 
@@ -324,10 +324,10 @@ TEST_CASE("Compressed bytes do not depend on the number of compression threads")
         for (const unsigned threads : {1u, 3u, 0u}) {
             CAPTURE(threads);
             {
-                noroot::FileOptions options;
+                norooto::FileOptions options;
                 options.compression = compression;
                 options.compression_threads = threads;
-                noroot::File file(tmp.path.string(), options);
+                norooto::File file(tmp.path.string(), options);
                 file.Write(large);
             }
             reader::File f(tmp.path);
@@ -348,26 +348,26 @@ TEST_CASE("Compressed bytes do not depend on the number of compression threads")
     }
 }
 
-#ifdef NOROOT_TEST_HAVE_ZLIB
+#ifdef NOROOTO_TEST_HAVE_ZLIB
 TEST_CASE("Objects that do not shrink are stored as they are")
 {
     // An object whose serialized form is random bytes.
-    struct Random : noroot::Object {
+    struct Random : norooto::Object {
         std::string ClassName() const override { return "TH1D"; }
         std::string GetName() const override { return "r"; }
         std::string GetTitle() const override { return ""; }
-        void Stream(noroot::Buffer &b) const override
+        void Stream(norooto::Buffer &b) const override
         {
             std::mt19937 rng(7);
             for (int i = 0; i < 5000; ++i)
                 b.WriteU8(static_cast<std::uint8_t>(rng()));
         }
     };
-    if (!noroot::Compression::Available(noroot::Compression::Algorithm::kZLIB))
+    if (!norooto::Compression::Available(norooto::Compression::Algorithm::kZLIB))
         return;
     struct Small : Random {
         std::string GetName() const override { return "s"; }
-        void Stream(noroot::Buffer &b) const override
+        void Stream(norooto::Buffer &b) const override
         {
             for (int i = 0; i < 256; ++i)
                 b.WriteU8(0);
@@ -375,7 +375,7 @@ TEST_CASE("Objects that do not shrink are stored as they are")
     };
     TempFile tmp;
     {
-        noroot::File file(tmp.path.string(), {"", false, noroot::Compression::ZLIB(9)});
+        norooto::File file(tmp.path.string(), {"", false, norooto::Compression::ZLIB(9)});
         file.Write(Random());
         file.Write(Small());
     }
@@ -391,11 +391,11 @@ TEST_CASE("Objects that do not shrink are stored as they are")
 TEST_CASE("Large objects that do not shrink are stored as they are, with any algorithm and threads")
 {
     // About 20 MB of random bytes: two compression blocks, neither of which shrinks.
-    struct Noise : noroot::Object {
+    struct Noise : norooto::Object {
         std::string ClassName() const override { return "TH1D"; }
         std::string GetName() const override { return "noise"; }
         std::string GetTitle() const override { return ""; }
-        void Stream(noroot::Buffer &b) const override
+        void Stream(norooto::Buffer &b) const override
         {
             std::mt19937 rng(11);
             for (int i = 0; i < 5000000; ++i)
@@ -406,18 +406,18 @@ TEST_CASE("Large objects that do not shrink are stored as they are, with any alg
     const auto bytes = Serialize(noise);
     REQUIRE(bytes.size() > 0xffffff);
 
-    for (const auto compression : {noroot::Compression::ZLIB(1), noroot::Compression::ZSTD(3)}) {
-        if (!noroot::Compression::Available(compression.algorithm))
+    for (const auto compression : {norooto::Compression::ZLIB(1), norooto::Compression::ZSTD(3)}) {
+        if (!norooto::Compression::Available(compression.algorithm))
             continue;
         for (const unsigned threads : {1u, 3u}) {
             CAPTURE(compression.Settings());
             CAPTURE(threads);
             TempFile tmp;
             {
-                noroot::FileOptions options;
+                norooto::FileOptions options;
                 options.compression = compression;
                 options.compression_threads = threads;
-                noroot::File file(tmp.path.string(), options);
+                norooto::File file(tmp.path.string(), options);
                 file.Write(noise);
             }
             reader::File f(tmp.path);
@@ -432,24 +432,24 @@ TEST_CASE("Large objects that do not shrink are stored as they are, with any alg
 
 TEST_CASE("Compression settings as ROOT numbers them")
 {
-    using A = noroot::Compression::Algorithm;
-    CHECK(noroot::Compression::FromSettings(0).algorithm == A::kNone);
-    CHECK(noroot::Compression::FromSettings(0).Settings() == 0);
-    CHECK(noroot::Compression::FromSettings(101).algorithm == A::kZLIB);
-    CHECK(noroot::Compression::FromSettings(101).level == 1);
-    CHECK(noroot::Compression::FromSettings(6).Settings() == 106);
-    CHECK(noroot::Compression::FromSettings(505).algorithm == A::kZSTD);
-    CHECK(noroot::Compression::FromSettings(505).level == 5);
-    CHECK(noroot::Compression::ZSTD().Settings() == 505);
-    CHECK(noroot::Compression::FromSettings(100).Settings() == 0); // level 0: uncompressed
-    CHECK_THROWS_AS(noroot::Compression::FromSettings(207), std::invalid_argument); // LZMA
-    CHECK_THROWS_AS(noroot::Compression::FromSettings(404), std::invalid_argument); // LZ4
-    CHECK_THROWS_AS(noroot::Compression::FromSettings(-1), std::invalid_argument);
-    if (noroot::Compression::Available(A::kZLIB))
-        CHECK(noroot::Compression::Default().Settings() == 101);
+    using A = norooto::Compression::Algorithm;
+    CHECK(norooto::Compression::FromSettings(0).algorithm == A::kNone);
+    CHECK(norooto::Compression::FromSettings(0).Settings() == 0);
+    CHECK(norooto::Compression::FromSettings(101).algorithm == A::kZLIB);
+    CHECK(norooto::Compression::FromSettings(101).level == 1);
+    CHECK(norooto::Compression::FromSettings(6).Settings() == 106);
+    CHECK(norooto::Compression::FromSettings(505).algorithm == A::kZSTD);
+    CHECK(norooto::Compression::FromSettings(505).level == 5);
+    CHECK(norooto::Compression::ZSTD().Settings() == 505);
+    CHECK(norooto::Compression::FromSettings(100).Settings() == 0); // level 0: uncompressed
+    CHECK_THROWS_AS(norooto::Compression::FromSettings(207), std::invalid_argument); // LZMA
+    CHECK_THROWS_AS(norooto::Compression::FromSettings(404), std::invalid_argument); // LZ4
+    CHECK_THROWS_AS(norooto::Compression::FromSettings(-1), std::invalid_argument);
+    if (norooto::Compression::Available(A::kZLIB))
+        CHECK(norooto::Compression::Default().Settings() == 101);
 
     TempFile tmp;
-    noroot::FileOptions options;
-    options.compression = noroot::Compression::ZSTD(23);
-    CHECK_THROWS_AS(noroot::File(tmp.path.string(), options), std::invalid_argument);
+    norooto::FileOptions options;
+    options.compression = norooto::Compression::ZSTD(23);
+    CHECK_THROWS_AS(norooto::File(tmp.path.string(), options), std::invalid_argument);
 }

@@ -14,7 +14,7 @@
 #include <zstd.h>
 #endif
 
-namespace noroot {
+namespace norooto {
 
 Compression Compression::Default()
 {
@@ -28,7 +28,7 @@ Compression Compression::Default()
 Compression Compression::FromSettings(int settings)
 {
     if (settings < 0)
-        throw std::invalid_argument("noroot: invalid compression settings " + std::to_string(settings));
+        throw std::invalid_argument("norooto: invalid compression settings " + std::to_string(settings));
     if (settings == 0)
         return None();
     if (settings < 100)
@@ -41,7 +41,7 @@ Compression Compression::FromSettings(int settings)
     case static_cast<int>(Algorithm::kZSTD):
         return ZSTD(level);
     default:
-        throw std::invalid_argument("noroot: compression settings " + std::to_string(settings) +
+        throw std::invalid_argument("norooto: compression settings " + std::to_string(settings) +
                                     " use an algorithm NoROOTo does not write (only zlib, 1xx, and zstd, 5xx)");
     }
 }
@@ -94,7 +94,7 @@ bool CompressBlock(const std::uint8_t *data, std::size_t size, const Compression
         const int status = compress2(out.data() + start + kHeaderSize, &capacity, data, static_cast<uLong>(size),
                                      compression.level);
         if (status != Z_OK)
-            throw std::runtime_error("noroot: zlib compression failed (" + std::to_string(status) + ")");
+            throw std::runtime_error("norooto: zlib compression failed (" + std::to_string(status) + ")");
         if (capacity >= size) {
             out.resize(start);
             return false;
@@ -116,7 +116,7 @@ bool CompressBlock(const std::uint8_t *data, std::size_t size, const Compression
         const std::size_t n =
             ZSTD_compress(out.data() + start + kHeaderSize, out.size() - start - kHeaderSize, data, size, compression.level);
         if (ZSTD_isError(n))
-            throw std::runtime_error(std::string("noroot: zstd compression failed: ") + ZSTD_getErrorName(n));
+            throw std::runtime_error(std::string("norooto: zstd compression failed: ") + ZSTD_getErrorName(n));
         if (n >= size) {
             out.resize(start);
             return false;
@@ -134,7 +134,7 @@ bool CompressBlock(const std::uint8_t *data, std::size_t size, const Compression
     (void)data;
     (void)size;
     (void)out;
-    throw std::logic_error("noroot: compression algorithm " + std::to_string(static_cast<int>(compression.algorithm)) +
+    throw std::logic_error("norooto: compression algorithm " + std::to_string(static_cast<int>(compression.algorithm)) +
                            " is not available");
 }
 
@@ -143,13 +143,13 @@ bool CompressBlock(const std::uint8_t *data, std::size_t size, const Compression
 void CheckCompression(const Compression &compression)
 {
     if (!Compression::Available(compression.algorithm))
-        throw std::invalid_argument("noroot: compression algorithm " +
+        throw std::invalid_argument("norooto: compression algorithm " +
                                     std::to_string(static_cast<int>(compression.algorithm)) +
                                     " is not available in this build");
     if (compression.algorithm == Compression::Algorithm::kZLIB && (compression.level < 0 || compression.level > 9))
-        throw std::invalid_argument("noroot: zlib compression level must be between 0 and 9");
+        throw std::invalid_argument("norooto: zlib compression level must be between 0 and 9");
     if (compression.algorithm == Compression::Algorithm::kZSTD && (compression.level < 0 || compression.level > 22))
-        throw std::invalid_argument("noroot: zstd compression level must be between 0 and 22");
+        throw std::invalid_argument("norooto: zstd compression level must be between 0 and 22");
 }
 
 std::vector<std::uint8_t> CompressObject(const std::uint8_t *data, std::size_t size, const Compression &compression,
@@ -224,4 +224,4 @@ std::vector<std::uint8_t> CompressObject(const std::uint8_t *data, std::size_t s
 
 } // namespace detail
 
-} // namespace noroot
+} // namespace norooto

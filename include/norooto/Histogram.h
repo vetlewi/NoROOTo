@@ -3,10 +3,10 @@
  * \brief ROOT-compatible 1D, 2D and 3D histograms (TH1x, TH2x, TH3x with x = D, F or I).
  */
 
-#ifndef NOROOT_HISTOGRAM_H
-#define NOROOT_HISTOGRAM_H
+#ifndef NOROOTO_HISTOGRAM_H
+#define NOROOTO_HISTOGRAM_H
 
-#include "noroot/Object.h"
+#include "norooto/Object.h"
 
 #include <array>
 #include <cstddef>
@@ -14,7 +14,7 @@
 #include <string>
 #include <vector>
 
-namespace noroot {
+namespace norooto {
 
 //! Drawing attributes of an axis (ROOT's TAttAxis). Defaults match ROOT's.
 struct AxisStyle {
@@ -249,6 +249,6 @@ extern template class H3<double>;
 extern template class H3<float>;
 extern template class H3<std::int32_t>;
 
-} // namespace noroot
+} // namespace norooto
 
-#endif // NOROOT_HISTOGRAM_H
+#endif // NOROOTO_HISTOGRAM_H

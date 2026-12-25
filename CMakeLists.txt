@@ -83,7 +83,7 @@ packageProject(
     BINARY_DIR ${PROJECT_BINARY_DIR}
     INCLUDE_DIR ${PROJECT_SOURCE_DIR}/include
     INCLUDE_DESTINATION include/${PROJECT_NAME}-${PROJECT_VERSION}
-    VERSION_HEADER "noroot/version.h"
+    VERSION_HEADER "norooto/version.h"
     COMPATIBILITY SameMajorVersion
     DEPENDENCIES "${NOROOTO_DEPENDENCIES}"
 )

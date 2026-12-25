@@ -3,8 +3,8 @@
  * \brief Big-endian serialization buffer following ROOT's TBufferFile conventions.
  */
 
-#ifndef NOROOT_BUFFER_H
-#define NOROOT_BUFFER_H
+#ifndef NOROOTO_BUFFER_H
+#define NOROOTO_BUFFER_H
 
 #include <cstddef>
 #include <cstdint>
@@ -13,7 +13,7 @@
 #include <string_view>
 #include <vector>
 
-namespace noroot {
+namespace norooto {
 
 class Object;
 
@@ -107,6 +107,6 @@ private:
     std::map<const Object *, std::uint32_t> objects_;           // object -> tag
 };
 
-} // namespace noroot
+} // namespace norooto
 
-#endif // NOROOT_BUFFER_H
+#endif // NOROOTO_BUFFER_H

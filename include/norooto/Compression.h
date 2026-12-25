@@ -3,10 +3,10 @@
  * \brief Compression settings for ROOT files.
  */
 
-#ifndef NOROOT_COMPRESSION_H
-#define NOROOT_COMPRESSION_H
+#ifndef NOROOTO_COMPRESSION_H
+#define NOROOTO_COMPRESSION_H
 
-namespace noroot {
+namespace norooto {
 
 //! How objects are compressed, as in ROOT's compression settings.
 /*!
@@ -51,6 +51,6 @@ struct Compression {
     [[nodiscard]] int Settings() const { return Enabled() ? 100 * static_cast<int>(algorithm) + level : 0; }
 };
 
-} // namespace noroot
+} // namespace norooto
 
-#endif // NOROOT_COMPRESSION_H
+#endif // NOROOTO_COMPRESSION_H

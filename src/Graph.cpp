@@ -1,6 +1,6 @@
-#include "noroot/Graph.h"
+#include "norooto/Graph.h"
 
-#include "noroot/Buffer.h"
+#include "norooto/Buffer.h"
 
 #include "Streamers.h"
 
@@ -12,7 +12,7 @@
 #include <stdexcept>
 #include <utility>
 
-namespace noroot {
+namespace norooto {
 
 namespace {
 
@@ -87,7 +87,7 @@ void TGraph::AddPoint(double px, double py)
 void TGraph::CheckSize(const std::vector<double> &v, const char *what) const
 {
     if (v.size() != x.size())
-        throw std::invalid_argument("noroot: graph '" + name + "' has " + std::to_string(x.size()) + " x values but " +
+        throw std::invalid_argument("norooto: graph '" + name + "' has " + std::to_string(x.size()) + " x values but " +
                                     std::to_string(v.size()) + " " + what);
 }
 
@@ -95,7 +95,7 @@ void TGraph::CheckSize() const
 {
     CheckSize(y, "y values");
     if (x.size() > static_cast<std::size_t>(std::numeric_limits<std::int32_t>::max()) - 2)
-        throw std::length_error("noroot: graph '" + name + "' has more points than ROOT supports");
+        throw std::length_error("norooto: graph '" + name + "' has more points than ROOT supports");
 }
 
 std::pair<double, double> TGraph::XRange() const { return Range(x); }
@@ -203,4 +203,4 @@ void TGraphErrors::Stream(Buffer &b) const
     b.EndObject(start);
 }
 
-} // namespace noroot
+} // namespace norooto

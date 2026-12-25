@@ -3,18 +3,18 @@
  * \brief Graphs: points (x, y), with or without errors, written as ROOT's TGraph and TGraphErrors.
  */
 
-#ifndef NOROOT_GRAPH_H
-#define NOROOT_GRAPH_H
+#ifndef NOROOTO_GRAPH_H
+#define NOROOTO_GRAPH_H
 
-#include "noroot/Histogram.h"
-#include "noroot/Object.h"
+#include "norooto/Histogram.h"
+#include "norooto/Object.h"
 
 #include <cstddef>
 #include <string>
 #include <utility>
 #include <vector>
 
-namespace noroot {
+namespace norooto {
 
 //! A graph of points (x, y) (ROOT's TGraph).
 /*!
@@ -95,6 +95,6 @@ protected:
     [[nodiscard]] std::pair<double, double> YRange() const override;
 };
 
-} // namespace noroot
+} // namespace norooto
 
-#endif // NOROOT_GRAPH_H
+#endif // NOROOTO_GRAPH_H

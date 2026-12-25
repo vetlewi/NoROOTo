@@ -3,11 +3,11 @@
  * \brief Write ROOT files: directories, keys and the StreamerInfo record.
  */
 
-#ifndef NOROOT_FILE_H
-#define NOROOT_FILE_H
+#ifndef NOROOTO_FILE_H
+#define NOROOTO_FILE_H
 
-#include "noroot/Buffer.h"
-#include "noroot/Compression.h"
+#include "norooto/Buffer.h"
+#include "norooto/Compression.h"
 
 #include <array>
 #include <cstdint>
@@ -17,7 +17,7 @@
 #include <string>
 #include <vector>
 
-namespace noroot {
+namespace norooto {
 
 class Buffer;
 class File;
@@ -180,6 +180,6 @@ private:
     std::unique_ptr<Directory> root_;
 };
 
-} // namespace noroot
+} // namespace norooto
 
-#endif // NOROOT_FILE_H
+#endif // NOROOTO_FILE_H

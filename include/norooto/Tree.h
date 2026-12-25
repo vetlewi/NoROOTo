@@ -3,10 +3,10 @@
  * \brief ROOT trees (TTree) and ntuples (TNtuple), written entry by entry.
  */
 
-#ifndef NOROOT_TREE_H
-#define NOROOT_TREE_H
+#ifndef NOROOTO_TREE_H
+#define NOROOTO_TREE_H
 
-#include "noroot/Object.h"
+#include "norooto/Object.h"
 
 #include <array>
 #include <cstddef>
@@ -17,7 +17,7 @@
 #include <type_traits>
 #include <vector>
 
-namespace noroot {
+namespace norooto {
 
 class Buffer;
 class Directory;
@@ -31,7 +31,7 @@ class TreeLeaf;
 template <typename T>
 constexpr char LeafCode()
 {
-    static_assert(std::is_arithmetic_v<T>, "noroot::TTree::Branch: unsupported type");
+    static_assert(std::is_arithmetic_v<T>, "norooto::TTree::Branch: unsupported type");
     if constexpr (std::is_same_v<T, bool>)
         return 'O';
     else if constexpr (std::is_same_v<T, float>)
@@ -39,7 +39,7 @@ constexpr char LeafCode()
     else if constexpr (std::is_same_v<T, double>)
         return 'D';
     else if constexpr (std::is_floating_point_v<T>)
-        static_assert(sizeof(T) == 0, "noroot::TTree::Branch: long double is not supported");
+        static_assert(sizeof(T) == 0, "norooto::TTree::Branch: long double is not supported");
     else if constexpr (sizeof(T) == 1)
         return std::is_signed_v<T> ? 'B' : 'b';
     else if constexpr (sizeof(T) == 2)
@@ -221,6 +221,6 @@ private:
     std::vector<float> values_;
 };
 
-} // namespace noroot
+} // namespace norooto
 
-#endif // NOROOT_TREE_H
+#endif // NOROOTO_TREE_H
