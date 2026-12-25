@@ -22,7 +22,7 @@ Supported today:
   axis titles and drawing attributes
 - `TGraph` and `TGraphErrors`, with axis titles and drawing attributes
 - `TTree` and `TNtuple`, filled entry by entry as in ROOT, with branches of
-  numbers, fixed and variable-size arrays (`x[n]/D`, `x[n][8]/i`) and strings
+  numbers, fixed and variable-size arrays (`x[n]/D`, `x[n][8]/i`), strings and `std::vector`
 - `TNamed` (a named string) and `TParameter<T>` (a named number) for
   `Long64_t`, `int`, `double`, `float` and `bool`
 - nested directories, and several cycles of the same name
@@ -30,8 +30,8 @@ Supported today:
 - zlib compression, on by default at level 1 (setting 101, as ROOT's `TFile`),
   and zstd compression (setting 505 and similar), which ROOT reads since 6.20
 
-Not yet: LZ4 and LZMA compression, `std::vector` and class branches in trees,
-reading files.
+Not yet: LZ4 and LZMA compression, and class branches in trees. NoROOTo only
+writes files; use uproot or ROOT to read them.
 
 ## Example
 
@@ -107,6 +107,14 @@ and the first may be the name of an integer leaf added before, which gives the
 number of elements in each entry. The typed `Branch(name, &variable)` works out
 the leaf list for numbers, arrays (`&array`, not `array`), `std::array` and
 `std::string`.
+
+A `std::vector` of numbers, `bool` or `std::string` is a branch as in ROOT, and
+may change size between entries:
+
+```cpp
+std::vector<double> times;
+tree.Branch("times", &times);                         // vector<double>
+```
 
 Full baskets are written as the tree fills, so memory use stays small.
 `tree.Write()` writes what is filled so far as a new cycle, readable even if

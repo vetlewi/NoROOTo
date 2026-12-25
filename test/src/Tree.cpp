@@ -10,6 +10,7 @@
 #include <random>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -185,6 +186,48 @@ void WriteGoldenTrees(norooto::File &file)
         std::snprintf(word, sizeof word, "%c", 'a' + i % 26);
         many.Fill();
     }
+
+    auto &vectors = file.MakeTree("vectors", "std::vector branches");
+    std::vector<std::int8_t> vc;
+    std::vector<std::uint8_t> vuc;
+    std::vector<std::int16_t> vs;
+    std::vector<std::uint16_t> vus;
+    std::vector<std::int32_t> vi;
+    std::vector<std::uint32_t> vui;
+    std::vector<std::int64_t> vl;
+    std::vector<std::uint64_t> vul;
+    std::vector<float> vf;
+    std::vector<double> vd;
+    std::vector<bool> vo;
+    std::vector<std::string> vstr;
+    vectors.Branch("vc", &vc, 1200);
+    vectors.Branch("vuc", &vuc);
+    vectors.Branch("vs", &vs);
+    vectors.Branch("vus", &vus);
+    vectors.Branch("vi", &vi);
+    vectors.Branch("vui", &vui);
+    vectors.Branch("vl", &vl);
+    vectors.Branch("vul", &vul);
+    vectors.Branch("vf", &vf);
+    vectors.Branch("vd", &vd);
+    vectors.Branch("vo", &vo);
+    vectors.Branch("vstr", &vstr, 1200);
+    for (int i = 0; i < 60; ++i) {
+        const std::size_t size = i % 4;
+        vc.assign(size, static_cast<std::int8_t>(-i));
+        vuc.assign(size, static_cast<std::uint8_t>(i));
+        vs.assign(size, static_cast<std::int16_t>(-i));
+        vus.assign(size, static_cast<std::uint16_t>(i));
+        vi.assign(size, static_cast<std::int32_t>(i));
+        vui.assign(size, static_cast<std::uint32_t>(i));
+        vl.assign(size, static_cast<std::int64_t>(-i));
+        vul.assign(size, static_cast<std::uint64_t>(i));
+        vf.assign(size, static_cast<float>(-i));
+        vd.assign(size, static_cast<double>(i));
+        vo.assign(size, i % 3 == 0);
+        vstr.assign(size, std::string(i == 50 ? 300 : i % 5, 'x'));
+        vectors.Fill();
+    }
 }
 
 } // namespace
@@ -314,6 +357,21 @@ TEST_CASE("Writing a tree early adds a cycle, the newest first")
     CHECK(keys[0].cycle == 2);
     CHECK(keys[1].cycle == 1);
     CHECK(keys[0].pdir == f.Subdirectory(top[0]).seek_dir);
+}
+
+TEST_CASE("Invalid vector branches are rejected")
+{
+    TempDirectory tmp;
+    norooto::File file((tmp.path / "f.root").string());
+    auto &tree = file.MakeTree("t");
+    std::vector<int> v;
+    double x[4];
+    tree.Branch("v", &v);
+    CHECK_THROWS_AS(tree.Branch("v", &v), std::invalid_argument);
+    CHECK_THROWS_AS(tree.Branch("w", static_cast<std::vector<int> *>(nullptr)), std::invalid_argument);
+    CHECK_THROWS_AS(tree.Branch("w", &v, 0), std::invalid_argument);
+    CHECK_THROWS_AS(tree.Branch("x", x, "x[v]/D"), std::invalid_argument); // a vector is not a size
+    CHECK(tree.GetNbranches() == 1);
 }
 
 TEST_CASE("Invalid branches are rejected")

@@ -123,6 +123,49 @@ void make_golden_tree()
         many->Fill();
     }
 
+    // Vectors of every type, the first in small baskets.
+    auto vectors = new TTree("vectors", "std::vector branches");
+    std::vector<Char_t> vc;
+    std::vector<UChar_t> vuc;
+    std::vector<Short_t> vs;
+    std::vector<UShort_t> vus;
+    std::vector<Int_t> vi;
+    std::vector<UInt_t> vui;
+    std::vector<Long64_t> vl;
+    std::vector<ULong64_t> vul;
+    std::vector<Float_t> vf;
+    std::vector<Double_t> vd;
+    std::vector<bool> vo;
+    std::vector<std::string> vstr;
+    vectors->Branch("vc", &vc, 1200);
+    vectors->Branch("vuc", &vuc);
+    vectors->Branch("vs", &vs);
+    vectors->Branch("vus", &vus);
+    vectors->Branch("vi", &vi);
+    vectors->Branch("vui", &vui);
+    vectors->Branch("vl", &vl);
+    vectors->Branch("vul", &vul);
+    vectors->Branch("vf", &vf);
+    vectors->Branch("vd", &vd);
+    vectors->Branch("vo", &vo);
+    vectors->Branch("vstr", &vstr, 1200);
+    for (int i = 0; i < 60; ++i) {
+        const std::size_t size = i % 4;
+        vc.assign(size, -i);
+        vuc.assign(size, i);
+        vs.assign(size, -i);
+        vus.assign(size, i);
+        vi.assign(size, i);
+        vui.assign(size, i);
+        vl.assign(size, -i);
+        vul.assign(size, i);
+        vf.assign(size, -i);
+        vd.assign(size, i);
+        vo.assign(size, i % 3 == 0);
+        vstr.assign(size, std::string(i == 50 ? 300 : i % 5, 'x'));
+        vectors->Fill();
+    }
+
     file.Write();
     file.Close();
 }

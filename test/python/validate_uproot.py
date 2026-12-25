@@ -83,6 +83,9 @@ def check(path):
         np.testing.assert_array_equal(t["energy"][k], k + 0.5 * np.arange(m))
         np.testing.assert_array_equal(t["qdc"][k], np.array([[(k + j) % 65536, j] for j in range(m)]).reshape(m, 2))
         assert t["label"][k] == f"event {k}"
+        np.testing.assert_array_equal(t["vector"][k], t["energy"][k])
+        np.testing.assert_array_equal(t["bools"][k], np.full(m, k % 2 == 0))
+        assert list(t["strings"][k]) == [f"event {k}"] * (k % 3)
     np.testing.assert_array_equal(t["timestamp"], 1000000000000 + 10 * i)
     np.testing.assert_array_equal(t["flag"], i % 3 == 0)
     np.testing.assert_array_equal(t["fixed"][:, 1], -i.astype(np.float32))
