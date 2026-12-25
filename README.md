@@ -18,9 +18,8 @@ zstd is used when it is found. Build with `-DNOROOTO_ENABLE_ZLIB=OFF` or
 Supported today:
 
 - `TH1`, `TH2` and `TH3` histograms with `double`, `float` or `int32` bins
-  (`TH1D`, `TH1F`, `TH1I`, …), fixed or variable bin widths, under- and overflow,
+  (`TH1D`, `TH1F`, `TH1I`, …), and `TProfile`; fixed or variable bin widths, under- and overflow,
   axis titles and drawing attributes
-- `TProfile` profile histograms, with or without weights
 - `TGraph` and `TGraphErrors`, with axis titles and drawing attributes
 - `TTree` and `TNtuple`, filled entry by entry as in ROOT, with branches of
   numbers, fixed and variable-size arrays (`x[n]/D`, `x[n][8]/i`) and strings
