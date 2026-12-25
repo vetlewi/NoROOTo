@@ -20,6 +20,10 @@ void make_reference(const char *path = "reference.root")
     new TH3F("h3f", "", 1, 0., 1., 1, 0., 1., 1, 0., 1.);
     new TH3I("h3i", "", 1, 0., 1., 1, 0., 1., 1, 0., 1.);
 
+    auto graph = new TGraph(1);
+    graph->SetName("graph");
+    graph->Write();
+
     // One leaf of every type NoROOTo writes: TLeafB, S, I, L, F, D, O and C.
     auto tree = new TTree("tree", "");
     Char_t b = 0;

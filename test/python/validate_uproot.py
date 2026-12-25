@@ -18,6 +18,7 @@ def check(path):
         "h1;1", "hv;1", "matrices;1", "matrices/2d;1", "matrices/2d/h2;1", "matrices/h3;1",
         "matrices/large;1", "trees;1", "trees/events;1", "ntuple;1", "Metadata;1",
         "Metadata/OS.name;1", "Metadata/RawEntries;1", "Metadata/ratio;1", "Metadata/ok;1",
+        "graphs;1", "graphs/graph;1", "graphs/plain;1",
     }, f.keys()
 
     h1 = f["h1"]
@@ -50,6 +51,19 @@ def check(path):
     for x in range(0, 3002, 7):
         expected[x, x % 1002] = x
     np.testing.assert_array_equal(large, expected)
+
+    graph = f["graphs/graph"]
+    assert graph.classname == "TGraph"
+    assert graph.member("fTitle") == "a graph"
+    np.testing.assert_array_equal(graph.values("x"), [1.0, 2.0, 4.0, 8.0])
+    np.testing.assert_array_equal(graph.values("y"), [-1.0, 0.5, 3.0, 2.0])
+    frame = graph.member("fHistogram")
+    assert frame.classname == "TH1F"
+    assert frame.member("fXaxis").member("fTitle") == "E [keV]"
+    assert frame.member("fYaxis").member("fTitle") == "#rho"
+    plain = f["graphs/plain"]
+    np.testing.assert_array_equal(plain.values("y"), [3.0, 4.0])
+    assert plain.member("fHistogram") is None
 
     tree = f["trees/events"]
     assert tree.classname == "TTree"

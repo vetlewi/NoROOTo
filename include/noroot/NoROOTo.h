@@ -9,6 +9,7 @@
 #include "noroot/Buffer.h"
 #include "noroot/Compression.h"
 #include "noroot/File.h"
+#include "noroot/Graph.h"
 #include "noroot/Histogram.h"
 #include "noroot/Object.h"
 #include "noroot/Parameter.h"

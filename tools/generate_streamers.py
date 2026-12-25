@@ -20,6 +20,11 @@ import uproot
 import uproot.serialization
 
 
+# ROOT adds these to files with a TGraph, but not to files with histograms only, though
+# those use them too. Every reader knows them, so leave them out.
+SKIP = {"TArray", "TArrayD", "TArrayF"}
+
+
 def dependencies(streamer, known):
     deps = []
     for element in streamer.elements:
@@ -54,8 +59,10 @@ def identifier(name, version):
 def main(reference, output):
     file = uproot.open(reference).file
     entries = []
-    known = set(file.streamers)
+    known = set(file.streamers) - SKIP
     for name, versions in file.streamers.items():
+        if name in SKIP:
+            continue
         if len(versions) != 1:
             raise RuntimeError(f"{name} has several versions: {sorted(versions)}")
         ((version, streamer),) = versions.items()

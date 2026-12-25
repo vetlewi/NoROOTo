@@ -172,7 +172,7 @@ TEST_CASE("Misuse is reported")
     noroot::File file(tmp.path.string());
 
     struct Unknown : noroot::Object {
-        std::string ClassName() const override { return "TGraph"; }
+        std::string ClassName() const override { return "TUnknown"; }
         std::string GetName() const override { return "t"; }
         std::string GetTitle() const override { return ""; }
         void Stream(noroot::Buffer &) const override {}

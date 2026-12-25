@@ -45,5 +45,33 @@ void make_golden(const char *path = "golden.root")
     TParameter<Float_t>("param_f", 0.5f).Write();
     TParameter<Bool_t>("param_b", true).Write();
 
+    const double gx[] = {1., 2., 4., 8.};
+    const double gy[] = {-3., 0.5, 2., 1e3};
+    TGraph g(4, gx, gy);
+    g.SetNameTitle("graph", "points");
+    g.Write();
+
+    // Axis titles are kept in a histogram, which ROOT makes with room around the points.
+    TGraph ga(4, gx, gy);
+    ga.SetNameTitle("graph_axes", "with axes;E [keV];#rho");
+    ga.SetLineColor(2);
+    ga.SetMarkerStyle(20);
+    ga.SetOption("alp");
+    ga.Write();
+
+    // More points than the histogram's usual 100 bins, all x <= 0, and a set minimum.
+    TGraph gm(150);
+    for (int i = 0; i < 150; ++i)
+        gm.SetPoint(i, i - 149., 1. + i);
+    gm.SetName("graph_minimum");
+    gm.SetTitle("");
+    gm.SetMinimum(0.5);
+    gm.Write();
+
+    // No points, but axis titles.
+    TGraph ge;
+    ge.SetNameTitle("graph_empty", "empty;x;y");
+    ge.Write();
+
     file.Close();
 }
