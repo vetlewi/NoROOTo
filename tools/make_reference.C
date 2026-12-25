@@ -26,6 +26,9 @@ void make_reference(const char *path = "reference.root")
     auto errors = new TGraphErrors(1);
     errors->SetName("errors");
     errors->Write();
+    auto asymm = new TGraphAsymmErrors(1);
+    asymm->SetName("asymm");
+    asymm->Write();
 
     // One leaf of every type NoROOTo writes: TLeafB, S, I, L, F, D, O and C.
     auto tree = new TTree("tree", "");

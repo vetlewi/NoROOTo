@@ -20,7 +20,7 @@ Supported today:
 - `TH1`, `TH2` and `TH3` histograms with `double`, `float` or `int32` bins
   (`TH1D`, `TH1F`, `TH1I`, …), fixed or variable bin widths, under- and overflow,
   axis titles and drawing attributes
-- `TGraph` and `TGraphErrors`, with axis titles and drawing attributes
+- `TGraph`, `TGraphErrors` and `TGraphAsymmErrors`, with axis titles and drawing attributes
 - `TTree` and `TNtuple`, filled entry by entry as in ROOT, with branches of
   numbers, fixed and variable-size arrays (`x[n]/D`, `x[n][8]/i`), strings and `std::vector`
 - `TNamed` (a named string) and `TParameter<T>` (a named number) for
@@ -68,6 +68,8 @@ norooto::TGraphErrors points("points", "Measured", {1., 2.}, {10., 12.}, {}, {0.
 points.AddPoint(3., 15., 0.1, 0.9);                                                       // x, y, ex, ey
 file.Write(points);
 ```
+
+`TGraphAsymmErrors` takes the low and high errors in x, then those in y.
 
 ## Trees
 

@@ -35,8 +35,9 @@ public:
     }
 };
 
-//! The smallest and largest finite value of v, or of v -+ errors if given; 0 and 0 if there are none.
-std::pair<double, double> Range(const std::vector<double> &v, const std::vector<double> *errors = nullptr)
+//! The smallest and largest finite value of v, or from v - low_errors to v + high_errors if given; 0 and 0 if there are none.
+std::pair<double, double> Range(const std::vector<double> &v, const std::vector<double> *low_errors = nullptr,
+                                const std::vector<double> *high_errors = nullptr)
 {
     double low = std::numeric_limits<double>::infinity();
     double high = -low;
@@ -48,9 +49,9 @@ std::pair<double, double> Range(const std::vector<double> &v, const std::vector<
     };
     for (std::size_t i = 0; i < v.size(); ++i) {
         add(v[i]);
-        if (errors != nullptr) {
-            add(v[i] - (*errors)[i]);
-            add(v[i] + (*errors)[i]);
+        if (low_errors != nullptr) {
+            add(v[i] - (*low_errors)[i]);
+            add(v[i] + (*high_errors)[i]);
         }
     }
     if (low > high)
@@ -188,9 +189,9 @@ void TGraphErrors::AddPoint(double px, double py, double pex, double pey)
     ey.push_back(pey);
 }
 
-std::pair<double, double> TGraphErrors::XRange() const { return Range(x, &ex); }
+std::pair<double, double> TGraphErrors::XRange() const { return Range(x, &ex, &ex); }
 
-std::pair<double, double> TGraphErrors::YRange() const { return Range(y, &ey); }
+std::pair<double, double> TGraphErrors::YRange() const { return Range(y, &ey, &ey); }
 
 void TGraphErrors::Stream(Buffer &b) const
 {
@@ -200,6 +201,59 @@ void TGraphErrors::Stream(Buffer &b) const
     StreamGraph(b);
     StreamPoints(b, ex);
     StreamPoints(b, ey);
+    b.EndObject(start);
+}
+
+// ########################################################################
+
+TGraphAsymmErrors::TGraphAsymmErrors(std::string name, std::string title) : TGraph(std::move(name), std::move(title)) {}
+
+TGraphAsymmErrors::TGraphAsymmErrors(std::string name, std::string title, std::vector<double> x_,
+                                     std::vector<double> y_, std::vector<double> ex_low_,
+                                     std::vector<double> ex_high_, std::vector<double> ey_low_,
+                                     std::vector<double> ey_high_, std::string x_title_, std::string y_title_)
+    : TGraph(std::move(name), std::move(title), std::move(x_), std::move(y_), std::move(x_title_),
+             std::move(y_title_)),
+      ex_low(std::move(ex_low_)), ex_high(std::move(ex_high_)), ey_low(std::move(ey_low_)),
+      ey_high(std::move(ey_high_))
+{
+    for (auto *errors : {&ex_low, &ex_high, &ey_low, &ey_high}) {
+        if (errors->empty())
+            errors->resize(x.size());
+    }
+    CheckErrors();
+}
+
+void TGraphAsymmErrors::AddPoint(double px, double py, double pex_low, double pex_high, double pey_low, double pey_high)
+{
+    TGraph::AddPoint(px, py);
+    ex_low.push_back(pex_low);
+    ex_high.push_back(pex_high);
+    ey_low.push_back(pey_low);
+    ey_high.push_back(pey_high);
+}
+
+void TGraphAsymmErrors::CheckErrors() const
+{
+    CheckSize(ex_low, "low errors in x");
+    CheckSize(ex_high, "high errors in x");
+    CheckSize(ey_low, "low errors in y");
+    CheckSize(ey_high, "high errors in y");
+}
+
+std::pair<double, double> TGraphAsymmErrors::XRange() const { return Range(x, &ex_low, &ex_high); }
+
+std::pair<double, double> TGraphAsymmErrors::YRange() const { return Range(y, &ey_low, &ey_high); }
+
+void TGraphAsymmErrors::Stream(Buffer &b) const
+{
+    CheckErrors(); // before the ranges are worked out from them
+    const auto start = b.StartObject(3); // TGraphAsymmErrors
+    StreamGraph(b);
+    StreamPoints(b, ex_low);
+    StreamPoints(b, ex_high);
+    StreamPoints(b, ey_low);
+    StreamPoints(b, ey_high);
     b.EndObject(start);
 }
 

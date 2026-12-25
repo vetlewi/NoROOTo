@@ -84,5 +84,13 @@ void make_golden(const char *path = "golden.root")
     gry.SetNameTitle("graph_errors_y", "errors in y");
     gry.Write();
 
+    const double glow[] = {0.5, 0.3, 0.1, 4.};
+    TGraphAsymmErrors gas(4, gx, gy, glow, gex, gey, glow);
+    gas.SetNameTitle("graph_asymm", "asymmetric errors;E [keV];#rho");
+    gas.Write();
+    TGraphAsymmErrors gasy(4, gx, gy, nullptr, nullptr, glow, gey);
+    gasy.SetNameTitle("graph_asymm_y", "errors in y");
+    gasy.Write();
+
     file.Close();
 }
