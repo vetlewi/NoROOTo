@@ -24,6 +24,8 @@ add_executable(${PROJECT_NAME}
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Tree.cpp
 )
 target_link_libraries(${PROJECT_NAME} doctest::doctest NoROOTo::NoROOTo)
+# The tests check the serialized bytes, so they use the library's internal Buffer.
+target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
 
 # The test reader decompresses with zlib, when NoROOTo was built with it.
 find_package(ZLIB)

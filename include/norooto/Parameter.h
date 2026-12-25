@@ -18,15 +18,19 @@ namespace norooto {
 //! A name and a title (ROOT's TNamed): a string stored under a name.
 class TNamed : public Object {
 public:
-    TNamed(std::string name, std::string title) : name(std::move(name)), title(std::move(title)) {}
+    TNamed(std::string name, std::string title) : name_(std::move(name)), title_(std::move(title)) {}
 
     [[nodiscard]] std::string ClassName() const override { return "TNamed"; }
-    [[nodiscard]] std::string GetName() const override { return name; }
-    [[nodiscard]] std::string GetTitle() const override { return title; }
-    void Stream(Buffer &b) const override;
+    [[nodiscard]] std::string GetName() const override { return name_; }
+    [[nodiscard]] std::string GetTitle() const override { return title_; }
+    void SetName(std::string name) { name_ = std::move(name); }
+    void SetTitle(std::string title) { title_ = std::move(title); }
 
-    std::string name;
-    std::string title;
+private:
+    void Stream(detail::Buffer &b) const override;
+
+    std::string name_;
+    std::string title_;
 };
 
 //! A named number (ROOT's TParameter<T>).
@@ -42,15 +46,19 @@ class TParameter : public Object {
                   "norooto::TParameter: use std::int64_t, std::int32_t, double, float or bool");
 
 public:
-    TParameter(std::string name, T value) : name(std::move(name)), value(value) {}
+    TParameter(std::string name, T value) : value(value), name_(std::move(name)) {}
 
     [[nodiscard]] std::string ClassName() const override;
-    [[nodiscard]] std::string GetName() const override { return name; }
+    [[nodiscard]] std::string GetName() const override { return name_; }
     [[nodiscard]] std::string GetTitle() const override { return ""; }
-    void Stream(Buffer &b) const override;
+    void SetName(std::string name) { name_ = std::move(name); }
 
-    std::string name;
     T value;
+
+private:
+    void Stream(detail::Buffer &b) const override;
+
+    std::string name_;
 };
 
 extern template class TParameter<std::int64_t>;

@@ -1,6 +1,7 @@
 #include <doctest/doctest.h>
-#include <norooto/Buffer.h>
 #include <norooto/Object.h>
+
+#include "Buffer.h"
 
 #include <string>
 #include <vector>

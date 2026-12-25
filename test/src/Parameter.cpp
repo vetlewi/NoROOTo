@@ -1,6 +1,7 @@
 #include <doctest/doctest.h>
 #include <norooto/NoROOTo.h>
 
+#include "Buffer.h"
 #include "GoldenData.h"
 #include "Reader.h"
 
@@ -13,7 +14,7 @@ namespace {
 std::vector<std::uint8_t> Serialize(const norooto::Object &object)
 {
     norooto::Buffer b;
-    object.Stream(b);
+    norooto::detail::ObjectAccess::Stream(object, b);
     return b.Data();
 }
 
@@ -39,6 +40,26 @@ TEST_CASE("TNamed and TParameter serialize exactly as ROOT does")
     CHECK(Serialize(norooto::TParameter("param_d", 2.5)) == golden::param_d);
     CHECK(Serialize(norooto::TParameter("param_f", 0.5f)) == golden::param_f);
     CHECK(Serialize(norooto::TParameter("param_b", true)) == golden::param_b);
+}
+
+TEST_CASE("Names and titles can be changed")
+{
+    norooto::TNamed named("", "");
+    named.SetName("named");
+    named.SetTitle("a title");
+    CHECK(named.GetName() == "named");
+    CHECK(named.GetTitle() == "a title");
+    CHECK(Serialize(named) == golden::named);
+
+    norooto::TParameter parameter("", 0);
+    parameter.SetName("param_i");
+    parameter.value = 42;
+    CHECK(Serialize(parameter) == golden::param_i);
+
+    norooto::TGraph graph("", "", {1., 2., 4., 8.}, {-3., 0.5, 2., 1e3});
+    graph.SetName("graph");
+    graph.SetTitle("points");
+    CHECK(Serialize(graph) == golden::graph);
 }
 
 TEST_CASE("A file of parameters describes them in its StreamerInfo")

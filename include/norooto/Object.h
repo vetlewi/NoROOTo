@@ -10,12 +10,15 @@
 
 namespace norooto {
 
+namespace detail {
 class Buffer;
+struct ObjectAccess;
+} // namespace detail
 
 //! An object that can be written to a ROOT file.
 /*!
- * The class name must have a TStreamerInfo record known to the library (see
- * tools/generate_streamers.py); File::Write() rejects classes it cannot describe.
+ * The classes of NoROOTo that derive from it are the ones that can be written;
+ * it is not meant to be derived from elsewhere.
  */
 class Object {
 public:
@@ -30,8 +33,11 @@ public:
     //! Object title, used as the key title.
     [[nodiscard]] virtual std::string GetTitle() const = 0;
 
-    //! Serialize the object, including its byte count and version header.
-    virtual void Stream(Buffer &buffer) const = 0;
+private:
+    friend struct detail::ObjectAccess;
+
+    // Serialize the object, including its byte count and version header.
+    virtual void Stream(detail::Buffer &buffer) const = 0;
 };
 
 } // namespace norooto

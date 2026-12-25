@@ -1,7 +1,7 @@
 #ifndef NOROOTO_STREAMERS_H
 #define NOROOTO_STREAMERS_H
 
-#include "norooto/Buffer.h"
+#include "Buffer.h"
 #include "norooto/Histogram.h"
 
 #include <cstdint>

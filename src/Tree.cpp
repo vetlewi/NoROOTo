@@ -1,6 +1,6 @@
 #include "norooto/Tree.h"
 
-#include "norooto/Buffer.h"
+#include "Buffer.h"
 #include "norooto/File.h"
 
 #include "Streamers.h"

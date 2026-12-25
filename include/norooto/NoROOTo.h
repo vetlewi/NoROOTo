@@ -6,7 +6,6 @@
 #ifndef NOROOTO_NOROOTO_H
 #define NOROOTO_NOROOTO_H
 
-#include "norooto/Buffer.h"
 #include "norooto/Compression.h"
 #include "norooto/File.h"
 #include "norooto/Graph.h"
