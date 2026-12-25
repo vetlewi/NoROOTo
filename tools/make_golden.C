@@ -36,6 +36,18 @@ void make_golden(const char *path = "golden.root")
     h3->SetBinContent(1, 2, 3, 5);
     h3->SetEntries(5);
 
+    // Filled with under- and overflow, and once with weights.
+    auto profile = new TProfile("profile", "a profile;x;y", 4, 0., 4.);
+    profile->Fill(0.5, 1.);
+    profile->Fill(0.5, 3.);
+    profile->Fill(1.5, 2.);
+    profile->Fill(-1., 7.);
+    profile->Fill(9., 5.);
+    auto profile_w = new TProfile("profile_w", "with weights", 3, edges, -1., 5., "s");
+    profile_w->Sumw2();
+    profile_w->Fill(0.5, 2., 3.);
+    profile_w->Fill(2., 4., 0.5);
+
     file.Write();
 
     TNamed("named", "a title").Write();

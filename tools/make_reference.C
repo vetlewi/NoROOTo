@@ -20,6 +20,8 @@ void make_reference(const char *path = "reference.root")
     new TH3F("h3f", "", 1, 0., 1., 1, 0., 1., 1, 0., 1.);
     new TH3I("h3i", "", 1, 0., 1., 1, 0., 1., 1, 0., 1.);
 
+    new TProfile("profile", "", 1, 0., 1.);
+
     auto graph = new TGraph(1);
     graph->SetName("graph");
     graph->Write();

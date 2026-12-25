@@ -16,6 +16,7 @@ def check(path):
     f = uproot.open(path)
     assert set(f.keys()) == {
         "h1;1", "hv;1", "matrices;1", "matrices/2d;1", "matrices/2d/h2;1", "matrices/h3;1",
+        "matrices/profile;1",
         "matrices/large;1", "trees;1", "trees/events;1", "ntuple;1", "Metadata;1",
         "Metadata/OS.name;1", "Metadata/RawEntries;1", "Metadata/ratio;1", "Metadata/ok;1",
         "graphs;1", "graphs/graph;1", "graphs/plain;1", "graphs/errors;1",
@@ -46,6 +47,10 @@ def check(path):
     assert h3.classname == "TH3D"
     flat = np.arange(4 * 5 * 6, dtype=np.float64).reshape(6, 5, 4)  # z, y, x
     np.testing.assert_array_equal(h3.values(flow=True), flat.transpose(2, 1, 0))
+    profile = f["matrices/profile"]
+    assert profile.classname == "TProfile"
+    assert profile.values()[0] == 2.0
+    np.testing.assert_allclose(profile.errors()[0], 1 / np.sqrt(2))
     large = f["matrices/large"].values(flow=True)
     expected = np.zeros((3002, 1002))
     for x in range(0, 3002, 7):

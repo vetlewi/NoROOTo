@@ -301,6 +301,38 @@ void H3<T>::Stream(Buffer &b) const
     b.EndObject(start);
 }
 
+// ########################################################################
+
+TProfile::TProfile(std::string name, std::string title, Axis x)
+    : HistogramBase(1, std::move(name), std::move(title), std::move(x), Axis(), Axis()), bin_entries(GetNcells()),
+      contents_(GetNcells())
+{
+    sumw2.resize(GetNcells());
+}
+
+void TProfile::Stream(Buffer &b) const
+{
+    Check(contents_.size());
+    const std::size_t ncells = GetNcells();
+    if (sumw2.size() != ncells || bin_entries.size() != ncells || (!bin_sumw2.empty() && bin_sumw2.size() != ncells))
+        throw std::invalid_argument("norooto: profile '" + name_ + "' sumw2 and bin_entries must have one entry per bin, " +
+                                    "and bin_sumw2 too or be empty");
+    b.Reserve(b.Size() + 1024 + 8 * (4 * ncells + contour.size()));
+    const auto start = b.StartObject(7); // TProfile
+    const auto th1d = b.StartObject(3);  // TH1D
+    StreamTH1(b);
+    StreamContents(b, contents_);
+    b.EndObject(th1d);
+    StreamTArrayD(b, bin_entries);
+    b.WriteI32(static_cast<std::int32_t>(error_mode));
+    b.WriteF64(y_min);
+    b.WriteF64(y_max);
+    b.WriteF64(stats.tsumwy);
+    b.WriteF64(stats.tsumwy2);
+    StreamTArrayD(b, bin_sumw2);
+    b.EndObject(start);
+}
+
 template class H1<double>;
 template class H1<float>;
 template class H1<std::int32_t>;
