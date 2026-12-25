@@ -12,7 +12,6 @@
 #include <functional>
 #include <random>
 #include <stdexcept>
-#include <string_view>
 
 namespace norooto {
 
@@ -26,8 +25,6 @@ constexpr std::int64_t kBegin = 100;
 constexpr std::int32_t kFileVersion = 62400;
 // Size of a TDirectory record, small and big format alike.
 constexpr std::size_t kDirectoryRecordSize = 60;
-// ROOT cuts the title in a key to this length (kTitleMax); the object keeps all of its own.
-constexpr std::size_t kMaxKeyTitle = 32000;
 
 std::uint32_t Datime()
 {
@@ -46,8 +43,7 @@ std::uint32_t Datime()
 
 std::array<std::uint8_t, 16> MakeUUID()
 {
-    // One per thread, so that threads can each write a file of their own.
-    thread_local std::mt19937_64 engine{std::random_device{}()};
+    static std::mt19937_64 engine{std::random_device{}()};
     std::array<std::uint8_t, 16> uuid{};
     for (std::size_t i = 0; i < uuid.size(); i += 8) {
         const std::uint64_t r = engine();
@@ -66,7 +62,7 @@ std::int32_t KeyNbytes(const std::vector<std::uint8_t> &header)
                                      (std::uint32_t(header[2]) << 8) | std::uint32_t(header[3]));
 }
 
-std::size_t StringSize(std::string_view s) { return (s.size() < 255 ? 1 : 5) + s.size(); }
+std::size_t StringSize(const std::string &s) { return (s.size() < 255 ? 1 : 5) + s.size(); }
 
 const detail::StreamerRecord *FindRecord(const std::string &name)
 {
@@ -117,9 +113,6 @@ Directory &Directory::Mkdir(const std::string &path, const std::string &title)
             dir = it->get();
             continue;
         }
-        if (dir->HasObject(parts[i]))
-            throw std::invalid_argument("norooto::Directory::Mkdir: directory '" + dir->name_ +
-                                        "' already has an object named '" + parts[i] + "'");
         const bool last = i + 1 == parts.size();
         auto sub = std::unique_ptr<Directory>(
             new Directory(file_, dir, parts[i], last && !title.empty() ? title : parts[i]));
@@ -137,22 +130,8 @@ void Directory::Write(const Object &object)
     WriteObject(object);
 }
 
-bool Directory::HasSubdirectory(const std::string &name) const
-{
-    return std::any_of(subdirs_.begin(), subdirs_.end(), [&](const auto &d) { return d->name_ == name; });
-}
-
-bool Directory::HasObject(const std::string &name) const
-{
-    return std::any_of(cycles_.begin(), cycles_.end(), [&](const auto &c) { return c.first == name; }) ||
-           std::any_of(trees_.begin(), trees_.end(), [&](const auto &t) { return t->GetName() == name; });
-}
-
 void Directory::WriteObject(const Object &object)
 {
-    if (HasSubdirectory(object.GetName()))
-        throw std::invalid_argument("norooto: directory '" + name_ + "' already has a subdirectory named '" +
-                                    object.GetName() + "'");
     const std::string class_name = object.ClassName();
     file_.Register(class_name);
 
@@ -190,8 +169,6 @@ void Directory::CheckTreeName(const std::string &name) const
 {
     if (!file_.IsOpen())
         throw std::logic_error("norooto::Directory::MakeTree: file is closed");
-    if (HasSubdirectory(name))
-        throw std::invalid_argument("norooto: directory '" + name_ + "' already has a subdirectory named '" + name + "'");
     for (const auto &tree : trees_) {
         if (tree->GetName() == name)
             throw std::invalid_argument("norooto: directory '" + name_ + "' already has a tree named '" + name + "'");
@@ -267,11 +244,8 @@ std::vector<std::uint8_t> File::MakeKeyHeader(const Key &key, std::int64_t seek_
                                               std::int32_t nbytes_payload, const Buffer *extra_header) const
 {
     const bool big = key.big || Big(seek_key) || Big(key.seek_pdir);
-    const auto title = std::string_view(key.title).substr(0, kMaxKeyTitle);
     const std::size_t keylen = 18 + (big ? 16 : 8) + StringSize(key.class_name) + StringSize(key.name) +
-                               StringSize(title) + (extra_header != nullptr ? extra_header->Size() : 0);
-    if (keylen > static_cast<std::size_t>(INT16_MAX)) // fKeylen is 16-bit
-        throw std::length_error("norooto: the name '" + key.name.substr(0, 40) + "...' is too long for a ROOT key");
+                               StringSize(key.title) + (extra_header != nullptr ? extra_header->Size() : 0);
     Buffer b;
     b.WriteI32(static_cast<std::int32_t>(keylen) + nbytes_payload); // fNbytes
     b.WriteI16(big ? 1004 : 4);                                     // TKey version
@@ -288,7 +262,7 @@ std::vector<std::uint8_t> File::MakeKeyHeader(const Key &key, std::int64_t seek_
     }
     b.WriteString(key.class_name);
     b.WriteString(key.name);
-    b.WriteString(title);
+    b.WriteString(key.title);
     if (extra_header != nullptr)
         b.WriteBytes(extra_header->Data().data(), extra_header->Size());
     return b.Data();

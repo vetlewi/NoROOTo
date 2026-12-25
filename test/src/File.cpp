@@ -3,13 +3,9 @@
 
 #include "Reader.h"
 
-#include <array>
 #include <filesystem>
 #include <random>
 #include <stdexcept>
-#include <string>
-#include <thread>
-#include <vector>
 
 namespace {
 
@@ -193,72 +189,6 @@ TEST_CASE("Misuse is reported")
     CHECK_NOTHROW(file.Close());
 
     CHECK_THROWS_AS(norooto::File("/nonexistent-directory/x.root"), std::runtime_error);
-}
-
-TEST_CASE("A name is either a directory or an object")
-{
-    TempFile tmp;
-    {
-        norooto::File file(tmp.path.string());
-        file.Write(norooto::TNamed("object", ""));
-        file.MakeTree("tree");
-        file.Mkdir("dir/sub");
-        CHECK_THROWS_AS(file.Mkdir("object"), std::invalid_argument);
-        CHECK_THROWS_AS(file.Mkdir("object/sub"), std::invalid_argument);
-        CHECK_THROWS_AS(file.Mkdir("tree"), std::invalid_argument);
-        CHECK_THROWS_AS(file.Write(norooto::TNamed("dir", "")), std::invalid_argument);
-        CHECK_THROWS_AS(file.MakeTree("dir"), std::invalid_argument);
-        CHECK_THROWS_AS(file.MakeNtuple("dir", "", "x"), std::invalid_argument);
-        CHECK_NOTHROW(file.Mkdir("dir"));                             // still found
-        CHECK_NOTHROW(file.Mkdir("dir").Write(norooto::TNamed("dir", ""))); // another directory
-        file.Close();
-    }
-    reader::File f(tmp.path);
-    CHECK(f.Keys(f.TopDirectory()).size() == 3);
-}
-
-TEST_CASE("Long titles are cut in the key, and names that do not fit are rejected")
-{
-    TempFile tmp;
-    const norooto::TNamed config("config", std::string(40000, 'x'));
-    {
-        norooto::File file(tmp.path.string());
-        file.Write(config);
-        file.Mkdir("dir", std::string(40000, 'y'));
-        CHECK_THROWS_AS(file.Write(norooto::TNamed(std::string(33000, 'n'), "")), std::length_error);
-        CHECK_THROWS_AS(file.Mkdir(std::string(33000, 'n')), std::length_error);
-        file.Write(norooto::TNamed("after", ""));
-        file.Close();
-    }
-    reader::File f(tmp.path);
-    CheckLayout(f, false);
-    const auto keys = f.Keys(f.TopDirectory());
-    REQUIRE(keys.size() == 3);
-    CHECK(keys[0].title == std::string(32000, 'x')); // as ROOT does
-    CHECK(keys[1].title == std::string(32000, 'y'));
-    CHECK(keys[2].name == "after");
-#ifdef NOROOTO_TEST_HAVE_ZLIB
-    CHECK(f.Payload(keys[0]) == Serialize(config)); // the object has its whole title
-#endif
-}
-
-TEST_CASE("Threads can each write a file of their own")
-{
-    std::array<TempFile, 4> files;
-    std::vector<std::thread> threads;
-    for (auto &tmp : files) {
-        threads.emplace_back([&tmp] {
-            norooto::File file(tmp.path.string());
-            for (int i = 0; i < 50; ++i)
-                file.Mkdir("dir" + std::to_string(i)).Write(norooto::TNamed("n", ""));
-        });
-    }
-    for (auto &thread : threads)
-        thread.join();
-    for (auto &tmp : files) {
-        reader::File f(tmp.path);
-        CHECK(f.Keys(f.TopDirectory()).size() == 50);
-    }
 }
 
 TEST_CASE("Uncompressed files")
