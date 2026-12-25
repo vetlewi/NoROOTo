@@ -67,7 +67,9 @@ endif()
 
 option(ENABLE_TEST_COVERAGE "Build the library with coverage instrumentation" OFF)
 if(ENABLE_TEST_COVERAGE AND NOT TEST_INSTALLED_VERSION)
-    target_compile_options(NoROOTo PUBLIC -O0 -g --coverage)
+    # Atomic counters: the library compresses on several threads, and gcov's plain
+    # counters lose updates then, up to counts that gcovr rejects as negative.
+    target_compile_options(NoROOTo PUBLIC -O0 -g --coverage -fprofile-update=atomic)
     target_link_options(NoROOTo PUBLIC --coverage)
 endif()
 
