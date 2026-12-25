@@ -3,7 +3,7 @@
 
 #include "StreamerInfoData.h"
 
-namespace noroot::detail {
+namespace norooto::detail {
 
 namespace {
 const unsigned char kROOT__TIOFeatures_v1[] = {
@@ -2478,4 +2478,4 @@ const std::vector<StreamerRecord>& StreamerRecords()
     return records;
 }
 
-} // namespace noroot::detail
+} // namespace norooto::detail

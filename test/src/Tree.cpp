@@ -1,5 +1,5 @@
 #include <doctest/doctest.h>
-#include <noroot/NoROOTo.h>
+#include <norooto/NoROOTo.h>
 
 #include "GoldenTree.h"
 #include "Reader.h"
@@ -21,7 +21,7 @@ struct TempDirectory {
     TempDirectory()
     {
         std::random_device rd;
-        path = fs::temp_directory_path() / ("noroot-test-" + std::to_string(rd()));
+        path = fs::temp_directory_path() / ("norooto-test-" + std::to_string(rd()));
         fs::create_directories(path);
     }
     ~TempDirectory()
@@ -71,7 +71,7 @@ std::vector<FileKey> TreeKeys(const reader::File &f)
 }
 
 // The trees of tools/make_golden_tree.C, mostly through the typed Branch().
-void WriteGoldenTrees(noroot::File &file)
+void WriteGoldenTrees(norooto::File &file)
 {
     auto &t = file.MakeTree("t", "a tree");
     int n = 0;
@@ -196,7 +196,7 @@ TEST_CASE("Trees are written exactly as ROOT writes them")
     {
         // The file name is stored in the file and moves everything after it.
         WorkingDirectory cd(dir.path);
-        noroot::File file("tree.root", {"", false, noroot::Compression::None()});
+        norooto::File file("tree.root", {"", false, norooto::Compression::None()});
         WriteGoldenTrees(file);
     }
     reader::File f(dir.path / "tree.root");
@@ -213,24 +213,24 @@ TEST_CASE("Trees are written exactly as ROOT writes them")
     }
 }
 
-#if defined(NOROOT_TEST_HAVE_ZLIB) || defined(NOROOT_TEST_HAVE_ZSTD)
+#if defined(NOROOTO_TEST_HAVE_ZLIB) || defined(NOROOTO_TEST_HAVE_ZSTD)
 TEST_CASE("Baskets are compressed")
 {
-    for (const auto compression : {noroot::Compression::ZLIB(), noroot::Compression::ZSTD()}) {
-        if (!noroot::Compression::Available(compression.algorithm))
+    for (const auto compression : {norooto::Compression::ZLIB(), norooto::Compression::ZSTD()}) {
+        if (!norooto::Compression::Available(compression.algorithm))
             continue;
-#ifndef NOROOT_TEST_HAVE_ZSTD
-        if (compression.algorithm == noroot::Compression::Algorithm::kZSTD)
+#ifndef NOROOTO_TEST_HAVE_ZSTD
+        if (compression.algorithm == norooto::Compression::Algorithm::kZSTD)
             continue;
 #endif
-#ifndef NOROOT_TEST_HAVE_ZLIB
-        if (compression.algorithm == noroot::Compression::Algorithm::kZLIB)
+#ifndef NOROOTO_TEST_HAVE_ZLIB
+        if (compression.algorithm == norooto::Compression::Algorithm::kZLIB)
             continue;
 #endif
         CAPTURE(compression.Settings());
         TempDirectory dir;
         {
-            noroot::File file((dir.path / "c.root").string(), {"", false, compression});
+            norooto::File file((dir.path / "c.root").string(), {"", false, compression});
             auto &t = file.MakeTree("t");
             int x = 0;
             t.Branch("x", &x);
@@ -263,7 +263,7 @@ TEST_CASE("A std::string branch is written as a C string")
     TempDirectory dir;
     const std::vector<std::string> values = {"", "a", std::string(300, 'x'), "last"};
     for (const bool std_string : {true, false}) {
-        noroot::File file((dir.path / (std_string ? "s.root" : "c.root")).string(), {"", false, noroot::Compression::None()});
+        norooto::File file((dir.path / (std_string ? "s.root" : "c.root")).string(), {"", false, norooto::Compression::None()});
         auto &t = file.MakeTree("t");
         std::string s;
         char c[400];
@@ -291,7 +291,7 @@ TEST_CASE("Writing a tree early adds a cycle, the newest first")
 {
     TempDirectory dir;
     {
-        noroot::File file((dir.path / "w.root").string());
+        norooto::File file((dir.path / "w.root").string());
         auto &t = file.Mkdir("d").MakeTree("t");
         int x = 0;
         t.Branch("x", &x);
@@ -319,7 +319,7 @@ TEST_CASE("Writing a tree early adds a cycle, the newest first")
 TEST_CASE("Invalid branches are rejected")
 {
     TempDirectory dir;
-    noroot::File file((dir.path / "x.root").string());
+    norooto::File file((dir.path / "x.root").string());
     auto &t = file.MakeTree("t");
     int n = 0;
     float x[4] = {};
@@ -377,7 +377,7 @@ TEST_CASE("StreamerInfo describes the tree classes used")
 {
     TempDirectory dir;
     {
-        noroot::File file((dir.path / "s.root").string());
+        norooto::File file((dir.path / "s.root").string());
         auto &t = file.MakeTree("t");
         double x = 0;
         t.Branch("x", &x);

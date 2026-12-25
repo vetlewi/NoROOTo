@@ -3,17 +3,17 @@
  * \brief Named strings (TNamed) and named numbers (TParameter), e.g. for metadata.
  */
 
-#ifndef NOROOT_PARAMETER_H
-#define NOROOT_PARAMETER_H
+#ifndef NOROOTO_PARAMETER_H
+#define NOROOTO_PARAMETER_H
 
-#include "noroot/Object.h"
+#include "norooto/Object.h"
 
 #include <cstdint>
 #include <string>
 #include <type_traits>
 #include <utility>
 
-namespace noroot {
+namespace norooto {
 
 //! A name and a title (ROOT's TNamed): a string stored under a name.
 class TNamed : public Object {
@@ -39,7 +39,7 @@ template <typename T>
 class TParameter : public Object {
     static_assert(std::is_same_v<T, std::int64_t> || std::is_same_v<T, std::int32_t> || std::is_same_v<T, double> ||
                       std::is_same_v<T, float> || std::is_same_v<T, bool>,
-                  "noroot::TParameter: use std::int64_t, std::int32_t, double, float or bool");
+                  "norooto::TParameter: use std::int64_t, std::int32_t, double, float or bool");
 
 public:
     TParameter(std::string name, T value) : name(std::move(name)), value(value) {}
@@ -59,6 +59,6 @@ extern template class TParameter<double>;
 extern template class TParameter<float>;
 extern template class TParameter<bool>;
 
-} // namespace noroot
+} // namespace norooto
 
-#endif // NOROOT_PARAMETER_H
+#endif // NOROOTO_PARAMETER_H

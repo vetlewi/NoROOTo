@@ -1,8 +1,8 @@
-#include "noroot/File.h"
+#include "norooto/File.h"
 
-#include "noroot/Buffer.h"
-#include "noroot/Object.h"
-#include "noroot/Tree.h"
+#include "norooto/Buffer.h"
+#include "norooto/Object.h"
+#include "norooto/Tree.h"
 
 #include "Compress.h"
 #include "StreamerInfoData.h"
@@ -13,7 +13,7 @@
 #include <random>
 #include <stdexcept>
 
-namespace noroot {
+namespace norooto {
 
 namespace {
 
@@ -100,10 +100,10 @@ Directory::~Directory() = default;
 Directory &Directory::Mkdir(const std::string &path, const std::string &title)
 {
     if (!file_.IsOpen())
-        throw std::logic_error("noroot::Directory::Mkdir: file is closed");
+        throw std::logic_error("norooto::Directory::Mkdir: file is closed");
     const auto parts = SplitPath(path);
     if (parts.empty())
-        throw std::invalid_argument("noroot::Directory::Mkdir: empty path");
+        throw std::invalid_argument("norooto::Directory::Mkdir: empty path");
 
     Directory *dir = this;
     for (std::size_t i = 0; i < parts.size(); ++i) {
@@ -126,7 +126,7 @@ Directory &Directory::Mkdir(const std::string &path, const std::string &title)
 void Directory::Write(const Object &object)
 {
     if (!file_.IsOpen())
-        throw std::logic_error("noroot::Directory::Write: file is closed");
+        throw std::logic_error("norooto::Directory::Write: file is closed");
     WriteObject(object);
 }
 
@@ -144,7 +144,7 @@ void Directory::WriteObject(const Object &object)
     std::int16_t cycle = 1;
     if (it != cycles_.end()) {
         if (it->second == INT16_MAX)
-            throw std::length_error("noroot: too many cycles of '" + key.name + "'");
+            throw std::length_error("norooto: too many cycles of '" + key.name + "'");
         cycle = static_cast<std::int16_t>(it->second + 1);
     }
     key.cycle = cycle;
@@ -168,10 +168,10 @@ void Directory::WriteObject(const Object &object)
 void Directory::CheckTreeName(const std::string &name) const
 {
     if (!file_.IsOpen())
-        throw std::logic_error("noroot::Directory::MakeTree: file is closed");
+        throw std::logic_error("norooto::Directory::MakeTree: file is closed");
     for (const auto &tree : trees_) {
         if (tree->GetName() == name)
-            throw std::invalid_argument("noroot: directory '" + name_ + "' already has a tree named '" + name + "'");
+            throw std::invalid_argument("norooto: directory '" + name_ + "' already has a tree named '" + name + "'");
     }
 }
 
@@ -199,7 +199,7 @@ File::File(const std::string &path, FileOptions options)
     detail::CheckCompression(options_.compression);
     stream_.open(path_, std::ios::in | std::ios::out | std::ios::trunc | std::ios::binary);
     if (!stream_)
-        throw std::runtime_error("noroot::File: cannot create '" + path_ + "'");
+        throw std::runtime_error("norooto::File: cannot create '" + path_ + "'");
     open_ = true;
 
     // The header is written last, by Close(); reserve its space.
@@ -228,7 +228,7 @@ bool File::Big(std::int64_t position) const { return options_.force_64bit || pos
 void File::Register(const std::string &class_name)
 {
     if (FindRecord(class_name) == nullptr)
-        throw std::invalid_argument("noroot: no StreamerInfo for class '" + class_name + "'");
+        throw std::invalid_argument("norooto: no StreamerInfo for class '" + class_name + "'");
     classes_.insert(class_name);
 }
 
@@ -237,7 +237,7 @@ void File::WriteAt(std::int64_t position, const std::uint8_t *data, std::size_t 
     stream_.seekp(static_cast<std::streamoff>(position));
     stream_.write(reinterpret_cast<const char *>(data), static_cast<std::streamsize>(size));
     if (!stream_)
-        throw std::runtime_error("noroot::File: write to '" + path_ + "' failed");
+        throw std::runtime_error("norooto::File: write to '" + path_ + "' failed");
 }
 
 std::vector<std::uint8_t> File::MakeKeyHeader(const Key &key, std::int64_t seek_key, std::int32_t objlen,
@@ -275,7 +275,7 @@ std::vector<std::uint8_t> File::AppendKey(const Key &key, const Buffer &payload,
 {
     // TKey sizes are 32-bit; ROOT itself cannot write a larger object in one key.
     if (payload.Size() > static_cast<std::size_t>(INT32_MAX) - 1024)
-        throw std::length_error("noroot: object '" + key.name + "' is too large for a ROOT key");
+        throw std::length_error("norooto: object '" + key.name + "' is too large for a ROOT key");
     std::vector<std::uint8_t> compressed;
     if (compress)
         compressed = detail::CompressObject(payload.Data().data(), payload.Size(), options_.compression,
@@ -391,7 +391,7 @@ void File::WriteStreamerInfo()
             return;
         const auto *record = FindRecord(name);
         if (record == nullptr)
-            throw std::logic_error("noroot: missing StreamerInfo dependency '" + name + "'");
+            throw std::logic_error("norooto: missing StreamerInfo dependency '" + name + "'");
         records.push_back(record);
         for (const char *dep : record->depends)
             visit(dep);
@@ -496,7 +496,7 @@ void File::Close()
     stream_.flush();
     stream_.close();
     if (stream_.fail())
-        throw std::runtime_error("noroot::File: closing '" + path_ + "' failed");
+        throw std::runtime_error("norooto::File: closing '" + path_ + "' failed");
 }
 
-} // namespace noroot
+} // namespace norooto

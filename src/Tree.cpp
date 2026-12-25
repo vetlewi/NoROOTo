@@ -1,7 +1,7 @@
-#include "noroot/Tree.h"
+#include "norooto/Tree.h"
 
-#include "noroot/Buffer.h"
-#include "noroot/File.h"
+#include "norooto/Buffer.h"
+#include "norooto/File.h"
 
 #include "Streamers.h"
 
@@ -12,7 +12,7 @@
 #include <stdexcept>
 #include <utility>
 
-namespace noroot {
+namespace norooto {
 
 namespace detail {
 
@@ -51,7 +51,7 @@ const LeafType &FindLeafType(char code, const std::string &leaflist)
         if (type.code == code)
             return type;
     }
-    throw std::invalid_argument("noroot::TTree: leaf type '" + std::string(1, code) + "' in '" + leaflist +
+    throw std::invalid_argument("norooto::TTree: leaf type '" + std::string(1, code) + "' in '" + leaflist +
                                 "' is not supported (use one of B b S s I i L l F D O C)");
 }
 
@@ -74,7 +74,7 @@ bool IsIdentifier(const std::string &s)
 LeafSpec ParseLeafList(const std::string &leaflist)
 {
     const auto bad = [&](const std::string &why) {
-        return std::invalid_argument("noroot::TTree: leaf list '" + leaflist + "': " + why);
+        return std::invalid_argument("norooto::TTree: leaf list '" + leaflist + "': " + why);
     };
     if (leaflist.find(':') != std::string::npos)
         throw bad("branches of several leaves are not supported");
@@ -211,7 +211,7 @@ public:
         case 'i': return Read<std::uint32_t>();
         case 'L': return Read<std::int64_t>();
         case 'l': return static_cast<std::int64_t>(std::min<std::uint64_t>(Read<std::uint64_t>(), INT64_MAX));
-        default: throw std::logic_error("noroot::TTree: leaf '" + spec_.name + "' is not an integer");
+        default: throw std::logic_error("norooto::TTree: leaf '" + spec_.name + "' is not an integer");
         }
     }
 
@@ -222,7 +222,7 @@ public:
             return static_cast<std::size_t>(spec_.fixed_len);
         const std::int64_t n = count_->Value();
         if (n < 0)
-            throw std::out_of_range("noroot::TTree::Fill: leaf '" + spec_.name + "' has negative size " +
+            throw std::out_of_range("norooto::TTree::Fill: leaf '" + spec_.name + "' has negative size " +
                                     std::to_string(n) + " (from '" + count_->GetName() + "')");
         return static_cast<std::size_t>(n) * static_cast<std::size_t>(spec_.fixed_len);
     }
@@ -284,7 +284,7 @@ public:
             b.WriteF64(0.);
             b.WriteF64(0.);
             break;
-        default: throw std::logic_error("noroot::TTree: unknown leaf type");
+        default: throw std::logic_error("norooto::TTree: unknown leaf type");
         }
         b.EndObject(start);
     }
@@ -311,7 +311,7 @@ private:
             n = std::strlen(s);
         }
         if (n >= static_cast<std::size_t>(std::numeric_limits<std::int32_t>::max()))
-            throw std::length_error("noroot::TTree::Fill: string in '" + spec_.name + "' is too long");
+            throw std::length_error("norooto::TTree::Fill: string in '" + spec_.name + "' is too long");
         const auto len = static_cast<std::int32_t>(n);
         // As TLeafC::FillBasket: the longest string, plus one, is kept in fLen and fMaximum.
         if (len >= maximum_)
@@ -377,7 +377,7 @@ public:
         last_entry_ = data_.size() - before;
         ++entries_;
         if (static_cast<std::size_t>(keylen_) + data_.size() > static_cast<std::size_t>(INT32_MAX) - 1024)
-            throw std::length_error("noroot::TTree::Fill: basket of '" + name_ + "' exceeds 2 GB");
+            throw std::length_error("norooto::TTree::Fill: basket of '" + name_ + "' exceeds 2 GB");
     }
 
     //! Should the open basket be written before the next entry? As TBranch::FillImpl: expect the
@@ -528,7 +528,7 @@ TTree::TTree(Directory &directory, std::string name, std::string title)
     : directory_(directory), name_(std::move(name)), title_(std::move(title))
 {
     if (name_.empty())
-        throw std::invalid_argument("noroot::TTree: empty name");
+        throw std::invalid_argument("norooto::TTree: empty name");
 }
 
 TTree::~TTree() = default;
@@ -543,23 +543,23 @@ void TTree::AddBranch(const std::string &name, const void *address, const std::s
 {
     File &file = directory_.file_;
     if (!file.IsOpen())
-        throw std::logic_error("noroot::TTree::Branch: file is closed");
+        throw std::logic_error("norooto::TTree::Branch: file is closed");
     if (entries_ > 0)
-        throw std::logic_error("noroot::TTree::Branch: '" + name + "' added after the first Fill()");
+        throw std::logic_error("norooto::TTree::Branch: '" + name + "' added after the first Fill()");
     if (name.empty())
-        throw std::invalid_argument("noroot::TTree::Branch: empty branch name");
+        throw std::invalid_argument("norooto::TTree::Branch: empty branch name");
     if (address == nullptr)
-        throw std::invalid_argument("noroot::TTree::Branch: null address for '" + name + "'");
+        throw std::invalid_argument("norooto::TTree::Branch: null address for '" + name + "'");
     if (basket_size <= 0)
-        throw std::invalid_argument("noroot::TTree::Branch: invalid basket size for '" + name + "'");
+        throw std::invalid_argument("norooto::TTree::Branch: invalid basket size for '" + name + "'");
 
     const auto spec = detail::ParseLeafList(leaflist);
     const auto &type = detail::FindLeafType(spec.code, leaflist);
     for (const auto &branch : branches_) {
         if (branch->GetName() == name)
-            throw std::invalid_argument("noroot::TTree::Branch: tree '" + name_ + "' already has a branch '" + name + "'");
+            throw std::invalid_argument("norooto::TTree::Branch: tree '" + name_ + "' already has a branch '" + name + "'");
         if (branch->Leaf().GetName() == spec.name)
-            throw std::invalid_argument("noroot::TTree::Branch: tree '" + name_ + "' already has a leaf '" + spec.name + "'");
+            throw std::invalid_argument("norooto::TTree::Branch: tree '" + name_ + "' already has a leaf '" + spec.name + "'");
     }
 
     detail::TreeLeaf *count = nullptr;
@@ -569,7 +569,7 @@ void TTree::AddBranch(const std::string &name, const void *address, const std::s
                 count = &branch->Leaf();
         }
         if (count == nullptr || !count->CanCount())
-            throw std::invalid_argument("noroot::TTree::Branch: the size of '" + spec.name + "' must be an integer leaf '" +
+            throw std::invalid_argument("norooto::TTree::Branch: the size of '" + spec.name + "' must be an integer leaf '" +
                                         spec.count + "' added to the tree before it");
     }
 
@@ -595,7 +595,7 @@ void TTree::AddBranch(const std::string &name, const void *address, const std::s
 void TTree::Fill()
 {
     if (!directory_.file_.IsOpen())
-        throw std::logic_error("noroot::TTree::Fill: file is closed");
+        throw std::logic_error("norooto::TTree::Fill: file is closed");
     // Check every size first, so that a bad one leaves the tree as it was.
     for (const auto &branch : branches_)
         (void)branch->Leaf().Elements();
@@ -628,7 +628,7 @@ void TTree::WriteBasket(detail::TreeBranch &branch)
     std::int64_t seek = 0;
     const auto key_header = file.AppendKey(key, payload, &seek, true, &header);
     if (static_cast<std::int32_t>(key_header.size()) != branch.Keylen())
-        throw std::logic_error("noroot::TTree: unexpected basket key length");
+        throw std::logic_error("norooto::TTree: unexpected basket key length");
     const auto nbytes = static_cast<std::int32_t>((std::uint32_t(key_header[0]) << 24) | (std::uint32_t(key_header[1]) << 16) |
                                                   (std::uint32_t(key_header[2]) << 8) | std::uint32_t(key_header[3]));
     const auto objlen = static_cast<std::int32_t>(payload.Size());
@@ -641,7 +641,7 @@ void TTree::WriteBasket(detail::TreeBranch &branch)
 void TTree::Write()
 {
     if (!directory_.file_.IsOpen())
-        throw std::logic_error("noroot::TTree::Write: file is closed");
+        throw std::logic_error("norooto::TTree::Write: file is closed");
     WriteTree();
 }
 
@@ -724,7 +724,7 @@ TNtuple::TNtuple(Directory &directory, std::string name, std::string title, cons
         const auto end = varlist.find(':', start);
         names.push_back(varlist.substr(start, end - start));
         if (names.back().empty())
-            throw std::invalid_argument("noroot::TNtuple: empty column name in '" + varlist + "'");
+            throw std::invalid_argument("norooto::TNtuple: empty column name in '" + varlist + "'");
         if (end == std::string::npos)
             break;
         start = end + 1;
@@ -744,7 +744,7 @@ void TNtuple::Fill(const float *values)
 void TNtuple::Fill(std::initializer_list<float> values)
 {
     if (values.size() != values_.size())
-        throw std::invalid_argument("noroot::TNtuple::Fill: " + std::to_string(values.size()) + " values for " +
+        throw std::invalid_argument("norooto::TNtuple::Fill: " + std::to_string(values.size()) + " values for " +
                                     std::to_string(values_.size()) + " columns");
     Fill(values.begin());
 }
@@ -757,4 +757,4 @@ void TNtuple::Stream(Buffer &b) const
     b.EndObject(start);
 }
 
-} // namespace noroot
+} // namespace norooto

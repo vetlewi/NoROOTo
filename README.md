@@ -36,18 +36,18 @@ reading files.
 ## Example
 
 ```cpp
-#include <noroot/NoROOTo.h>
+#include <norooto/NoROOTo.h>
 
 int main()
 {
-    noroot::File file("spectra.root");
+    norooto::File file("spectra.root");
 
-    noroot::TH1D energy("energy", "Energy", {1000, 0., 10000., "E [keV]"});
+    norooto::TH1D energy("energy", "Energy", {1000, 0., 10000., "E [keV]"});
     energy.At(42) = 17.;   // bin 0 is underflow, bin 1001 overflow
     energy.entries = 17;
     file.Write(energy);
 
-    noroot::TH2F matrix("matrix", "E vs t", {500, 0., 5000.}, {200, -100., 100.});
+    norooto::TH2F matrix("matrix", "E vs t", {500, 0., 5000.}, {200, -100., 100.});
     matrix.option = "colz";
     file.Mkdir("coincidences/ge").Write(matrix);
 
@@ -58,14 +58,14 @@ int main()
 ## Graphs
 
 ```cpp
-noroot::TGraph graph("efficiency", "Efficiency", {121.8, 344.3, 1408.0}, {0.21, 0.12, 0.04},
-                     "E [keV]", "#epsilon");
+norooto::TGraph graph("efficiency", "Efficiency", {121.8, 344.3, 1408.0}, {0.21, 0.12, 0.04},
+                      "E [keV]", "#epsilon");
 graph.AddPoint(2614.5, 0.02);
 graph.option = "alp";
 file.Write(graph);
 
-noroot::TGraphErrors points("points", "Measured", {1., 2.}, {10., 12.}, {}, {0.5, 0.7}); // no errors in x
-points.AddPoint(3., 15., 0.1, 0.9);                                                      // x, y, ex, ey
+norooto::TGraphErrors points("points", "Measured", {1., 2.}, {10., 12.}, {}, {0.5, 0.7}); // no errors in x
+points.AddPoint(3., 15., 0.1, 0.9);                                                       // x, y, ex, ey
 file.Write(points);
 ```
 
@@ -76,7 +76,7 @@ of a variable, then call `Fill()` once per entry; the tree is written when the
 file closes.
 
 ```cpp
-noroot::File file("events.root");
+norooto::File file("events.root");
 auto &tree = file.MakeTree("events", "Events");
 
 int mult = 0;
@@ -116,17 +116,17 @@ the program stops before the file is closed.
 
 ```cpp
 auto &meta = file.Mkdir("Metadata");
-meta.Write(noroot::TNamed("OS.name", "Linux"));
-meta.Write(noroot::TParameter<std::int64_t>("RawEntries", entries)); // TParameter<Long64_t>
-meta.Write(noroot::TParameter("ratio", 0.25));                       // TParameter<double>
+meta.Write(norooto::TNamed("OS.name", "Linux"));
+meta.Write(norooto::TParameter<std::int64_t>("RawEntries", entries)); // TParameter<Long64_t>
+meta.Write(norooto::TParameter("ratio", 0.25));                       // TParameter<double>
 ```
 
 ## Compression
 
 ```cpp
-noroot::FileOptions options;
-options.compression = noroot::Compression::ZSTD(5);    // or ZLIB(6), None(), FromSettings(505)
-noroot::File file("spectra.root", options);
+norooto::FileOptions options;
+options.compression = norooto::Compression::ZSTD(5);    // or ZLIB(6), None(), FromSettings(505)
+norooto::File file("spectra.root", options);
 ```
 
 zstd gives much smaller files than zlib at similar speed; zlib is the default

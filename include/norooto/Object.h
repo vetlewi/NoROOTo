@@ -3,12 +3,12 @@
  * \brief Interface for anything that can be stored under a key in a ROOT file.
  */
 
-#ifndef NOROOT_OBJECT_H
-#define NOROOT_OBJECT_H
+#ifndef NOROOTO_OBJECT_H
+#define NOROOTO_OBJECT_H
 
 #include <string>
 
-namespace noroot {
+namespace norooto {
 
 class Buffer;
 
@@ -34,6 +34,6 @@ public:
     virtual void Stream(Buffer &buffer) const = 0;
 };
 
-} // namespace noroot
+} // namespace norooto
 
-#endif // NOROOT_OBJECT_H
+#endif // NOROOTO_OBJECT_H

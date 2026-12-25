@@ -1,12 +1,12 @@
-#include "noroot/Buffer.h"
+#include "norooto/Buffer.h"
 
-#include "noroot/Object.h"
+#include "norooto/Object.h"
 
 #include <cstring>
 #include <stdexcept>
 #include <string>
 
-namespace noroot {
+namespace norooto {
 
 void Buffer::WriteU16(std::uint16_t v)
 {
@@ -95,7 +95,7 @@ void Buffer::WriteString(std::string_view s)
         WriteU8(static_cast<std::uint8_t>(s.size()));
     } else {
         if (s.size() > 0x7FFFFFFF)
-            throw std::length_error("noroot::Buffer: string too long");
+            throw std::length_error("norooto::Buffer: string too long");
         WriteU8(255);
         WriteU32(static_cast<std::uint32_t>(s.size()));
     }
@@ -120,7 +120,7 @@ void Buffer::EndObject(std::size_t start)
 {
     const std::size_t count = data_.size() - start - 4;
     if (count >= kByteCountMask)
-        throw std::length_error("noroot::Buffer: object larger than 1 GB cannot be byte-counted");
+        throw std::length_error("norooto::Buffer: object larger than 1 GB cannot be byte-counted");
     PatchU32(start, static_cast<std::uint32_t>(count) | kByteCountMask);
 }
 
@@ -128,7 +128,7 @@ std::uint32_t Buffer::Tag(std::size_t position) const
 {
     const std::size_t tag = displacement_ + position + kMapOffset;
     if (tag >= kByteCountMask)
-        throw std::length_error("noroot::Buffer: reference beyond 1 GB");
+        throw std::length_error("norooto::Buffer: reference beyond 1 GB");
     return static_cast<std::uint32_t>(tag);
 }
 
@@ -156,7 +156,7 @@ void Buffer::WriteObjectAny(const Object *object)
     object->Stream(*this);
     const std::size_t count = data_.size() - start - 4;
     if (count >= kByteCountMask)
-        throw std::length_error("noroot::Buffer: object larger than 1 GB cannot be byte-counted");
+        throw std::length_error("norooto::Buffer: object larger than 1 GB cannot be byte-counted");
     PatchU32(start, static_cast<std::uint32_t>(count) | kByteCountMask);
 }
 
@@ -184,9 +184,9 @@ void Buffer::Reset(std::size_t displacement)
 void Buffer::PatchU32(std::size_t position, std::uint32_t v)
 {
     if (position + 4 > data_.size())
-        throw std::out_of_range("noroot::Buffer::PatchU32 out of range");
+        throw std::out_of_range("norooto::Buffer::PatchU32 out of range");
     for (int i = 0; i < 4; ++i)
         data_[position + i] = static_cast<std::uint8_t>(v >> (24 - 8 * i));
 }
 
-} // namespace noroot
+} // namespace norooto

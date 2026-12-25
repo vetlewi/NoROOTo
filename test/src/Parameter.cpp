@@ -1,5 +1,5 @@
 #include <doctest/doctest.h>
-#include <noroot/NoROOTo.h>
+#include <norooto/NoROOTo.h>
 
 #include "GoldenData.h"
 #include "Reader.h"
@@ -10,9 +10,9 @@
 
 namespace {
 
-std::vector<std::uint8_t> Serialize(const noroot::Object &object)
+std::vector<std::uint8_t> Serialize(const norooto::Object &object)
 {
-    noroot::Buffer b;
+    norooto::Buffer b;
     object.Stream(b);
     return b.Data();
 }
@@ -21,34 +21,34 @@ std::vector<std::uint8_t> Serialize(const noroot::Object &object)
 
 TEST_CASE("TNamed and TParameter have ROOT class names")
 {
-    CHECK(noroot::TNamed("a", "b").ClassName() == "TNamed");
-    CHECK(noroot::TParameter<std::int64_t>("a", 1).ClassName() == "TParameter<Long64_t>");
-    CHECK(noroot::TParameter("a", 1).ClassName() == "TParameter<int>");
-    CHECK(noroot::TParameter("a", 1.).ClassName() == "TParameter<double>");
-    CHECK(noroot::TParameter("a", 1.f).ClassName() == "TParameter<float>");
-    CHECK(noroot::TParameter("a", true).ClassName() == "TParameter<bool>");
-    CHECK(noroot::TParameter("a", 1).GetTitle().empty());
+    CHECK(norooto::TNamed("a", "b").ClassName() == "TNamed");
+    CHECK(norooto::TParameter<std::int64_t>("a", 1).ClassName() == "TParameter<Long64_t>");
+    CHECK(norooto::TParameter("a", 1).ClassName() == "TParameter<int>");
+    CHECK(norooto::TParameter("a", 1.).ClassName() == "TParameter<double>");
+    CHECK(norooto::TParameter("a", 1.f).ClassName() == "TParameter<float>");
+    CHECK(norooto::TParameter("a", true).ClassName() == "TParameter<bool>");
+    CHECK(norooto::TParameter("a", 1).GetTitle().empty());
 }
 
 // The expected bytes were written by ROOT itself (see tools/make_golden.C).
 TEST_CASE("TNamed and TParameter serialize exactly as ROOT does")
 {
-    CHECK(Serialize(noroot::TNamed("named", "a title")) == golden::named);
-    CHECK(Serialize(noroot::TParameter<std::int64_t>("param_l", -1234567890123LL)) == golden::param_l);
-    CHECK(Serialize(noroot::TParameter("param_i", 42)) == golden::param_i);
-    CHECK(Serialize(noroot::TParameter("param_d", 2.5)) == golden::param_d);
-    CHECK(Serialize(noroot::TParameter("param_f", 0.5f)) == golden::param_f);
-    CHECK(Serialize(noroot::TParameter("param_b", true)) == golden::param_b);
+    CHECK(Serialize(norooto::TNamed("named", "a title")) == golden::named);
+    CHECK(Serialize(norooto::TParameter<std::int64_t>("param_l", -1234567890123LL)) == golden::param_l);
+    CHECK(Serialize(norooto::TParameter("param_i", 42)) == golden::param_i);
+    CHECK(Serialize(norooto::TParameter("param_d", 2.5)) == golden::param_d);
+    CHECK(Serialize(norooto::TParameter("param_f", 0.5f)) == golden::param_f);
+    CHECK(Serialize(norooto::TParameter("param_b", true)) == golden::param_b);
 }
 
 TEST_CASE("A file of parameters describes them in its StreamerInfo")
 {
     std::random_device rd;
-    const auto path = std::filesystem::temp_directory_path() / ("noroot-test-" + std::to_string(rd()) + ".root");
+    const auto path = std::filesystem::temp_directory_path() / ("norooto-test-" + std::to_string(rd()) + ".root");
     {
-        noroot::File file(path.string());
-        file.Mkdir("Metadata").Write(noroot::TParameter<std::int64_t>("RawEntries", 7));
-        file.Mkdir("Metadata").Write(noroot::TNamed("OS.name", "macOS"));
+        norooto::File file(path.string());
+        file.Mkdir("Metadata").Write(norooto::TParameter<std::int64_t>("RawEntries", 7));
+        file.Mkdir("Metadata").Write(norooto::TNamed("OS.name", "macOS"));
     }
     reader::File f(path);
     std::filesystem::remove(path);

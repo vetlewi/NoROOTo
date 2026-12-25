@@ -1,6 +1,6 @@
 #include <doctest/doctest.h>
-#include <noroot/Buffer.h>
-#include <noroot/Object.h>
+#include <norooto/Buffer.h>
+#include <norooto/Object.h>
 
 #include <string>
 #include <vector>
@@ -9,7 +9,7 @@ using bytes = std::vector<std::uint8_t>;
 
 TEST_CASE("Buffer writes numbers big-endian")
 {
-    noroot::Buffer b;
+    norooto::Buffer b;
     b.WriteI16(0x0102);
     b.WriteI32(0x03040506);
     b.WriteI64(0x0708090A0B0C0D0E);
@@ -22,27 +22,27 @@ TEST_CASE("Buffer writes numbers big-endian")
 
 TEST_CASE("Buffer writes ROOT strings")
 {
-    noroot::Buffer b;
+    norooto::Buffer b;
     b.WriteString("ab");
     CHECK(b.Data() == bytes{2, 'a', 'b'});
 
-    noroot::Buffer empty;
+    norooto::Buffer empty;
     empty.WriteString("");
     CHECK(empty.Data() == bytes{0});
 
-    noroot::Buffer longer;
+    norooto::Buffer longer;
     longer.WriteString(std::string(300, 'x'));
     REQUIRE(longer.Size() == 305);
     CHECK(bytes(longer.Data().begin(), longer.Data().begin() + 5) == bytes{255, 0, 0, 0x01, 0x2C});
 
-    noroot::Buffer c;
+    norooto::Buffer c;
     c.WriteCString("TH1D");
     CHECK(c.Data() == bytes{'T', 'H', '1', 'D', 0});
 }
 
 TEST_CASE("Buffer fills in byte counts")
 {
-    noroot::Buffer b;
+    norooto::Buffer b;
     const auto outer = b.StartObject(3);
     const auto inner = b.StartObject(1);
     b.WriteI32(7);
@@ -54,21 +54,21 @@ TEST_CASE("Buffer fills in byte counts")
 
 TEST_CASE("Buffer writes a null object pointer as zero")
 {
-    noroot::Buffer b;
+    norooto::Buffer b;
     b.WriteObjectAny(nullptr);
     CHECK(b.Data() == bytes{0, 0, 0, 0});
 }
 
 TEST_CASE("Buffer refers back to classes and objects already written")
 {
-    struct Thing : noroot::Object {
+    struct Thing : norooto::Object {
         std::string ClassName() const override { return "TX"; }
         std::string GetName() const override { return ""; }
         std::string GetTitle() const override { return ""; }
-        void Stream(noroot::Buffer &b) const override { b.WriteU8(9); }
+        void Stream(norooto::Buffer &b) const override { b.WriteU8(9); }
     };
     const Thing a, c;
-    noroot::Buffer b(100); // as in a key of 100 bytes
+    norooto::Buffer b(100); // as in a key of 100 bytes
     b.WriteObjectAny(&a);
     b.WriteObjectAny(&c);
     b.WriteObjectAny(&a);

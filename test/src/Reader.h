@@ -1,7 +1,7 @@
 // A minimal, independent ROOT file reader used to check what NoROOTo writes.
 
-#ifndef NOROOT_TEST_READER_H
-#define NOROOT_TEST_READER_H
+#ifndef NOROOTO_TEST_READER_H
+#define NOROOTO_TEST_READER_H
 
 #include <cstdint>
 #include <filesystem>
@@ -11,10 +11,10 @@
 #include <string>
 #include <vector>
 
-#ifdef NOROOT_TEST_HAVE_ZLIB
+#ifdef NOROOTO_TEST_HAVE_ZLIB
 #include <zlib.h>
 #endif
-#ifdef NOROOT_TEST_HAVE_ZSTD
+#ifdef NOROOTO_TEST_HAVE_ZSTD
 #include <zstd.h>
 #endif
 
@@ -203,7 +203,7 @@ public:
                 throw std::runtime_error("compression block out of range");
             const std::string tag{static_cast<char>(data[in]), static_cast<char>(data[in + 1])};
             if (tag == "ZL" && data[in + 2] == 8) {
-#ifdef NOROOT_TEST_HAVE_ZLIB
+#ifdef NOROOTO_TEST_HAVE_ZLIB
                 uLongf n = static_cast<uLongf>(u);
                 if (uncompress(out.data() + written, &n, data.data() + in + 9, static_cast<uLong>(c)) != Z_OK || n != u)
                     throw std::runtime_error("zlib block does not decompress");
@@ -211,7 +211,7 @@ public:
                 throw std::runtime_error("test built without zlib");
 #endif
             } else if (tag == "ZS" && data[in + 2] == 1) {
-#ifdef NOROOT_TEST_HAVE_ZSTD
+#ifdef NOROOTO_TEST_HAVE_ZSTD
                 const std::size_t n = ZSTD_decompress(out.data() + written, u, data.data() + in + 9, c);
                 if (ZSTD_isError(n) || n != u)
                     throw std::runtime_error("zstd block does not decompress");
@@ -239,4 +239,4 @@ public:
 
 } // namespace reader
 
-#endif // NOROOT_TEST_READER_H
+#endif // NOROOTO_TEST_READER_H

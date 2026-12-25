@@ -1,13 +1,13 @@
-#ifndef NOROOT_STREAMERS_H
-#define NOROOT_STREAMERS_H
+#ifndef NOROOTO_STREAMERS_H
+#define NOROOTO_STREAMERS_H
 
-#include "noroot/Buffer.h"
-#include "noroot/Histogram.h"
+#include "norooto/Buffer.h"
+#include "norooto/Histogram.h"
 
 #include <cstdint>
 #include <string>
 
-namespace noroot::detail {
+namespace norooto::detail {
 
 //! TObject: version, fUniqueID and fBits.
 /*! ROOT strips kIsOnHeap and kNotDeleted from the bits it writes. */
@@ -49,6 +49,6 @@ inline void StreamAttributes(Buffer &b, const Attributes &attributes)
     b.EndObject(marker);
 }
 
-} // namespace noroot::detail
+} // namespace norooto::detail
 
-#endif // NOROOT_STREAMERS_H
+#endif // NOROOTO_STREAMERS_H

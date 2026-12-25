@@ -1,10 +1,10 @@
-#ifndef NOROOT_STREAMERINFODATA_H
-#define NOROOT_STREAMERINFODATA_H
+#ifndef NOROOTO_STREAMERINFODATA_H
+#define NOROOTO_STREAMERINFODATA_H
 
 #include <cstddef>
 #include <vector>
 
-namespace noroot::detail {
+namespace norooto::detail {
 
 //! A serialized TStreamerInfo, as it appears in a file's StreamerInfo list.
 struct StreamerRecord {
@@ -18,6 +18,6 @@ struct StreamerRecord {
 //! All records known to the library (generated, see tools/generate_streamers.py).
 const std::vector<StreamerRecord> &StreamerRecords();
 
-} // namespace noroot::detail
+} // namespace norooto::detail
 
-#endif // NOROOT_STREAMERINFODATA_H
+#endif // NOROOTO_STREAMERINFODATA_H

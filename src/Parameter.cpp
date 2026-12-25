@@ -1,10 +1,10 @@
-#include "noroot/Parameter.h"
+#include "norooto/Parameter.h"
 
-#include "noroot/Buffer.h"
+#include "norooto/Buffer.h"
 
 #include "Streamers.h"
 
-namespace noroot {
+namespace norooto {
 
 namespace {
 
@@ -56,4 +56,4 @@ template class TParameter<double>;
 template class TParameter<float>;
 template class TParameter<bool>;
 
-} // namespace noroot
+} // namespace norooto

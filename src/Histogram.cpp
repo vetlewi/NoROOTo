@@ -1,6 +1,6 @@
-#include "noroot/Histogram.h"
+#include "norooto/Histogram.h"
 
-#include "noroot/Buffer.h"
+#include "norooto/Buffer.h"
 
 #include "Streamers.h"
 
@@ -9,7 +9,7 @@
 #include <stdexcept>
 #include <utility>
 
-namespace noroot {
+namespace norooto {
 
 namespace {
 
@@ -73,7 +73,7 @@ void StreamContents(Buffer &b, const std::vector<T> &contents)
 
 void CheckAxis(const Axis &axis, const char *which)
 {
-    const std::string where = std::string("noroot: ") + which + "-axis: ";
+    const std::string where = std::string("norooto: ") + which + "-axis: ";
     if (axis.nbins < 1)
         throw std::invalid_argument(where + "needs at least one bin");
     if (axis.edges.empty()) {
@@ -104,7 +104,7 @@ Axis::Axis(std::vector<double> edges_, std::string title_)
     : edges(std::move(edges_)), title(std::move(title_))
 {
     if (edges.size() < 2)
-        throw std::invalid_argument("noroot::Axis: variable binning needs at least two edges");
+        throw std::invalid_argument("norooto::Axis: variable binning needs at least two edges");
     nbins = static_cast<int>(edges.size() - 1);
     min = edges.front();
     max = edges.back();
@@ -121,7 +121,7 @@ HistogramBase::HistogramBase(int dimension, std::string name, std::string title,
     for (int i = 0; i < dimension_; ++i)
         CheckAxis(axes_[i], i == 0 ? "x" : i == 1 ? "y" : "z");
     if (GetNcells() > static_cast<std::size_t>(std::numeric_limits<std::int32_t>::max()))
-        throw std::length_error("noroot: histogram '" + name_ + "' has more bins than ROOT supports");
+        throw std::length_error("norooto: histogram '" + name_ + "' has more bins than ROOT supports");
 }
 
 std::size_t HistogramBase::GetNcells() const
@@ -135,7 +135,7 @@ std::size_t HistogramBase::GetNcells() const
 void HistogramBase::CheckSize(std::size_t contents_size) const
 {
     if (contents_size != GetNcells())
-        throw std::invalid_argument("noroot: histogram '" + name_ + "' was given " + std::to_string(contents_size) +
+        throw std::invalid_argument("norooto: histogram '" + name_ + "' was given " + std::to_string(contents_size) +
                                     " bins, expected " + std::to_string(GetNcells()));
 }
 
@@ -145,10 +145,10 @@ void HistogramBase::Check(std::size_t contents_size) const
         CheckAxis(axes_[i], i == 0 ? "x" : i == 1 ? "y" : "z");
     const std::size_t ncells = GetNcells();
     if (contents_size != ncells)
-        throw std::invalid_argument("noroot: histogram '" + name_ + "' has " + std::to_string(contents_size) +
+        throw std::invalid_argument("norooto: histogram '" + name_ + "' has " + std::to_string(contents_size) +
                                     " bins, expected " + std::to_string(ncells));
     if (!sumw2.empty() && sumw2.size() != ncells)
-        throw std::invalid_argument("noroot: histogram '" + name_ + "' sumw2 must be empty or have one entry per bin");
+        throw std::invalid_argument("norooto: histogram '" + name_ + "' sumw2 must be empty or have one entry per bin");
 }
 
 void HistogramBase::StreamTH1(Buffer &b) const
@@ -311,4 +311,4 @@ template class H3<double>;
 template class H3<float>;
 template class H3<std::int32_t>;
 
-} // namespace noroot
+} // namespace norooto

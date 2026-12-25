@@ -1,13 +1,13 @@
-#ifndef NOROOT_COMPRESS_H
-#define NOROOT_COMPRESS_H
+#ifndef NOROOTO_COMPRESS_H
+#define NOROOTO_COMPRESS_H
 
-#include "noroot/Compression.h"
+#include "norooto/Compression.h"
 
 #include <cstddef>
 #include <cstdint>
 #include <vector>
 
-namespace noroot::detail {
+namespace norooto::detail {
 
 //! Largest uncompressed size of one compressed block (3-byte size fields).
 constexpr std::size_t kMaxBlockSize = 0xffffff;
@@ -31,6 +31,6 @@ void CheckCompression(const Compression &compression);
 std::vector<std::uint8_t> CompressObject(const std::uint8_t *data, std::size_t size, const Compression &compression,
                                          unsigned threads = 1);
 
-} // namespace noroot::detail
+} // namespace norooto::detail
 
-#endif // NOROOT_COMPRESS_H
+#endif // NOROOTO_COMPRESS_H
