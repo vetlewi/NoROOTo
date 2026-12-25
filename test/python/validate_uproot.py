@@ -18,7 +18,7 @@ def check(path):
         "h1;1", "hv;1", "matrices;1", "matrices/2d;1", "matrices/2d/h2;1", "matrices/h3;1",
         "matrices/large;1", "trees;1", "trees/events;1", "ntuple;1", "Metadata;1",
         "Metadata/OS.name;1", "Metadata/RawEntries;1", "Metadata/ratio;1", "Metadata/ok;1",
-        "graphs;1", "graphs/graph;1", "graphs/plain;1", "graphs/errors;1",
+        "graphs;1", "graphs/graph;1", "graphs/plain;1", "graphs/errors;1", "graphs/asymm;1",
     }, f.keys()
 
     h1 = f["h1"]
@@ -69,6 +69,11 @@ def check(path):
     np.testing.assert_array_equal(errors.member("fY"), [3.0, 4.0, 5.0])
     np.testing.assert_array_equal(errors.member("fEX"), [0.1, 0.2, 0.3])
     np.testing.assert_array_equal(errors.member("fEY"), [0.3, 0.4, 0.5])
+
+    asymm = f["graphs/asymm"]
+    assert asymm.classname == "TGraphAsymmErrors"
+    for member, expected in {"fEXlow": [0.1, 0.2], "fEXhigh": [0.3, 0.4], "fEYlow": [0.5, 0.6], "fEYhigh": [0.7, 0.8]}.items():
+        np.testing.assert_array_equal(asymm.member(member), expected)
 
     tree = f["trees/events"]
     assert tree.classname == "TTree"

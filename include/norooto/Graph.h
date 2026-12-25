@@ -1,6 +1,6 @@
 /*!
  * \file Graph.h
- * \brief Graphs: points (x, y), with or without errors, written as ROOT's TGraph and TGraphErrors.
+ * \brief Graphs: points (x, y), with or without errors, written as ROOT's TGraph, TGraphErrors and TGraphAsymmErrors.
  */
 
 #ifndef NOROOTO_GRAPH_H
@@ -96,6 +96,39 @@ protected:
 
 private:
     void Stream(detail::Buffer &buffer) const override;
+};
+
+//! A graph of points with asymmetric errors in x and y (ROOT's TGraphAsymmErrors).
+/*! Low errors are given as positive numbers too: a point reaches from x - ex_low to x + ex_high. */
+class TGraphAsymmErrors : public TGraph {
+public:
+    //! An empty graph; add points with AddPoint() or to x, y and the errors.
+    TGraphAsymmErrors(std::string name, std::string title);
+
+    //! With the given points and errors. Empty errors mean errors of 0.
+    /*! \throws std::invalid_argument unless the others have the same length. */
+    TGraphAsymmErrors(std::string name, std::string title, std::vector<double> x, std::vector<double> y,
+                      std::vector<double> ex_low, std::vector<double> ex_high, std::vector<double> ey_low,
+                      std::vector<double> ey_high, std::string x_title = "", std::string y_title = "");
+
+    [[nodiscard]] std::string ClassName() const override { return "TGraphAsymmErrors"; }
+
+    void AddPoint(double px, double py, double pex_low = 0., double pex_high = 0., double pey_low = 0.,
+                  double pey_high = 0.);
+
+    // As x and y, these must have one value per point when the graph is written.
+    std::vector<double> ex_low;
+    std::vector<double> ex_high;
+    std::vector<double> ey_low;
+    std::vector<double> ey_high;
+
+protected:
+    [[nodiscard]] std::pair<double, double> XRange() const override;
+    [[nodiscard]] std::pair<double, double> YRange() const override;
+
+private:
+    void Stream(detail::Buffer &buffer) const override;
+    void CheckErrors() const;
 };
 
 } // namespace norooto

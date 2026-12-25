@@ -87,6 +87,44 @@ TEST_CASE("Graphs with errors serialize exactly as ROOT does")
     }
 }
 
+TEST_CASE("Graphs with asymmetric errors serialize exactly as ROOT does")
+{
+    const std::vector<double> ex = {2., 0.1, 0.2, 3.};
+    const std::vector<double> ey = {1., 0.25, 5., 100.};
+    const std::vector<double> low = {0.5, 0.3, 0.1, 4.};
+    SUBCASE("Axes that make room for the error bars")
+    {
+        norooto::TGraphAsymmErrors g("graph_asymm", "asymmetric errors", kX, kY, low, ex, ey, low, "E [keV]", "#rho");
+        CHECK(g.ClassName() == "TGraphAsymmErrors");
+        CHECK(Serialize(g) == golden::graph_asymm);
+    }
+    SUBCASE("Points added one by one")
+    {
+        norooto::TGraphAsymmErrors g("graph_asymm", "asymmetric errors");
+        for (std::size_t i = 0; i < kX.size(); ++i)
+            g.AddPoint(kX[i], kY[i], low[i], ex[i], ey[i], low[i]);
+        g.x_title = "E [keV]";
+        g.y_title = "#rho";
+        CHECK(Serialize(g) == golden::graph_asymm);
+    }
+    SUBCASE("Errors in y only")
+    {
+        norooto::TGraphAsymmErrors g("graph_asymm_y", "errors in y", kX, kY, {}, {}, low, ey);
+        CHECK(Serialize(g) == golden::graph_asymm_y);
+    }
+    SUBCASE("The wrong number of errors is rejected")
+    {
+        CHECK_THROWS_AS(norooto::TGraphAsymmErrors("g", "", kX, kY, {1.}, {}, {}, {}), std::invalid_argument);
+        norooto::TGraphAsymmErrors g("g", "", kX, kY, low, ex, ey, low, "x");
+        for (auto *errors : {&g.ex_low, &g.ex_high, &g.ey_low, &g.ey_high}) {
+            errors->pop_back();
+            CHECK_THROWS_AS(Serialize(g), std::invalid_argument);
+            errors->push_back(0.);
+        }
+        CHECK_NOTHROW(Serialize(g));
+    }
+}
+
 TEST_CASE("Points that are not finite do not affect the axes")
 {
     const double nan = std::numeric_limits<double>::quiet_NaN();

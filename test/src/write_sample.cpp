@@ -66,6 +66,9 @@ int main(int argc, char **argv)
     errors.AddPoint(3., 5., 0.3, 0.5);
     file.Mkdir("graphs").Write(errors);
 
+    file.Mkdir("graphs").Write(
+        norooto::TGraphAsymmErrors("asymm", "asymmetric errors", {1., 2.}, {3., 4.}, {0.1, 0.2}, {0.3, 0.4}, {0.5, 0.6}, {0.7, 0.8}));
+
     // Over 16 MiB uncompressed: stored in several compressed blocks.
     norooto::TH2D large("large", "large", {3000, 0., 3000.}, {1000, 0., 1000.});
     for (int x = 0; x < 3002; x += 7)
