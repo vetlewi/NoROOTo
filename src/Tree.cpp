@@ -21,6 +21,7 @@ namespace {
 // TObject bits ROOT leaves set on the objects of a tree it writes.
 constexpr std::uint32_t kTreeBits = 0x00000008;   // kMustCleanup
 constexpr std::uint32_t kBranchBits = 0x00400000; // set on every TBranch
+constexpr std::uint32_t kBranchElementBits = 0x00500000; // the same for TBranchElement
 constexpr std::uint32_t kLeafBits = 0x00000000;
 constexpr std::uint32_t kBranchListBits = 0x00004000; // the tree's fBranches owns them (kIsOwner)
 
@@ -54,6 +55,36 @@ const LeafType &FindLeafType(char code, const std::string &leaflist)
     throw std::invalid_argument("norooto::TTree: leaf type '" + std::string(1, code) + "' in '" + leaflist +
                                 "' is not supported (use one of B b S s I i L l F D O C)");
 }
+
+// A std::vector ROOT can store in a branch. The checksum is that of its class in ROOT
+// (TClass::GetCheckSum()); test/src/GoldenTree.h checks them all.
+struct VectorType {
+    char code; // of its elements; 'C' for std::string
+    const char *class_name;
+    std::uint32_t checksum;
+};
+
+constexpr VectorType kVectorTypes[] = {
+    {'B', "vector<char>", 0x4065850f},      {'b', "vector<unsigned char>", 0x1bfcca54},
+    {'S', "vector<short>", 0x97ee467b},     {'s', "vector<unsigned short>", 0xce3a412c},
+    {'I', "vector<int>", 0x93abf0e6},       {'i', "vector<unsigned int>", 0x9c6ac019},
+    {'L', "vector<Long64_t>", 0x2e005e22},  {'l', "vector<ULong64_t>", 0x5bc32fa7},
+    {'F', "vector<float>", 0x63586d77},     {'D', "vector<double>", 0xd9d8a908},
+    {'O', "vector<bool>", 0xbc0ddde5},      {'C', "vector<string>", 0x797b46c0},
+};
+
+const VectorType &FindVectorType(char code)
+{
+    for (const auto &type : kVectorTypes) {
+        if (type.code == code)
+            return type;
+    }
+    throw std::logic_error("norooto::TTree: no vector type for leaf type '" + std::string(1, code) + "'");
+}
+
+// ROOT's version of a vector branch, and of the vector class in it.
+constexpr std::int16_t kBranchElementVersion = 10;
+constexpr std::int16_t kVectorVersion = 6;
 
 // One leaf of a ROOT leaf list: "name[count][2][3]/T".
 struct LeafSpec {
@@ -172,11 +203,25 @@ void AppendBigEndian(std::vector<std::uint8_t> &out, const void *data, std::size
     }
 }
 
+// Append a string with ROOT's length prefix.
+void AppendString(std::vector<std::uint8_t> &out, const char *s, std::size_t n)
+{
+    if (n < 255) {
+        out.push_back(static_cast<std::uint8_t>(n));
+    } else {
+        out.push_back(255);
+        const auto u = static_cast<std::uint32_t>(n);
+        AppendBigEndian(out, &u, 1, 4);
+    }
+    out.insert(out.end(), s, s + n);
+}
+
 } // namespace
 
 // ########################################################################
 
 //! One leaf (TLeafB, TLeafI, ...): reads its variable at Fill() and serializes it.
+/*! Or a whole std::vector (TLeafElement), if made with a VectorType. */
 class TreeLeaf final : public Object {
 public:
     TreeLeaf(const LeafSpec &spec, const LeafType &type, const void *address, TreeLeaf *count, bool std_string)
@@ -184,17 +229,31 @@ public:
     {
     }
 
-    [[nodiscard]] std::string ClassName() const override { return type_.class_name; }
+    //! A std::vector; view is null for vector<bool> and vector<string>.
+    TreeLeaf(const std::string &name, const LeafType &type, const void *address, const VectorType &vector,
+             VectorViewer view)
+        : type_(type), address_(address), count_(nullptr), std_string_(false), len_(1), vector_(&vector), view_(view)
+    {
+        spec_.name = name;
+        spec_.title = name;
+        spec_.code = type.code;
+    }
+
+    [[nodiscard]] std::string ClassName() const override
+    {
+        return vector_ != nullptr ? "TLeafElement" : type_.class_name;
+    }
     [[nodiscard]] std::string GetName() const override { return spec_.name; }
     [[nodiscard]] std::string GetTitle() const override { return spec_.title; }
 
     [[nodiscard]] const LeafType &Type() const { return type_; }
     [[nodiscard]] const TreeLeaf *Count() const { return count_; }
-    [[nodiscard]] bool VariableSize() const { return count_ != nullptr || type_.code == 'C'; }
+    [[nodiscard]] const VectorType *Vector() const { return vector_; } //!< Null unless a std::vector.
+    [[nodiscard]] bool VariableSize() const { return vector_ != nullptr || count_ != nullptr || type_.code == 'C'; }
     [[nodiscard]] std::int32_t FixedSize() const { return spec_.fixed_len * type_.size; }
 
     //! Can this leaf give the size of another one?
-    [[nodiscard]] bool CanCount() const { return type_.is_integer && count_ == nullptr && spec_.fixed_len == 1; }
+    [[nodiscard]] bool CanCount() const { return vector_ == nullptr && type_.is_integer && count_ == nullptr && spec_.fixed_len == 1; }
 
     //! Mark as giving the size of another leaf; ROOT then records its maximum.
     void SetRange() { is_range_ = true; }
@@ -215,9 +274,11 @@ public:
         }
     }
 
-    //! Number of elements to write now, checking the count leaf.
+    //! Number of elements to write now, checking the count leaf or the size of the vector.
     [[nodiscard]] std::size_t Elements() const
     {
+        if (vector_ != nullptr)
+            return VectorElements();
         if (count_ == nullptr)
             return static_cast<std::size_t>(spec_.fixed_len);
         const std::int64_t n = count_->Value();
@@ -230,6 +291,10 @@ public:
     //! Append the current value to a basket.
     void Fill(std::vector<std::uint8_t> &out)
     {
+        if (vector_ != nullptr) {
+            FillVector(out);
+            return;
+        }
         if (type_.code == 'C') {
             FillString(out);
             return;
@@ -245,12 +310,18 @@ public:
         const auto leaf = b.StartObject(2);  // TLeaf
         StreamTNamed(b, spec_.name, spec_.title, kLeafBits);
         b.WriteI32(len_);
-        b.WriteI32(type_.size); // fLenType
+        b.WriteI32(vector_ != nullptr ? 0 : type_.size); // fLenType
         b.WriteI32(0);          // fOffset
         b.WriteBool(is_range_);
-        b.WriteBool(type_.is_unsigned);
+        b.WriteBool(vector_ == nullptr && type_.is_unsigned);
         b.WriteObjectAny(count_); // fLeafCount: a reference, as the count leaf was written before
         b.EndObject(leaf);
+        if (vector_ != nullptr) {
+            b.WriteI32(-1); // fID
+            b.WriteI32(-1); // fType
+            b.EndObject(start);
+            return;
+        }
         // fMinimum and fMaximum, in the leaf's own type. ROOT tracks only the maximum,
         // of count leaves (their largest value) and of strings (longest length + 1).
         switch (type_.code) {
@@ -318,14 +389,47 @@ private:
             maximum_ = len + 1;
         if (len >= len_)
             len_ = len + 1;
-        if (n < 255) {
-            out.push_back(static_cast<std::uint8_t>(n));
+        AppendString(out, s, n);
+    }
+
+    [[nodiscard]] std::size_t VectorElements() const
+    {
+        std::size_t n = 0;
+        std::size_t size = 0;
+        if (type_.code == 'C') {
+            const auto &strings = *static_cast<const std::vector<std::string> *>(address_);
+            n = strings.size();
+            for (const auto &s : strings)
+                size += s.size() + 5;
         } else {
-            out.push_back(255);
-            const auto u = static_cast<std::uint32_t>(n);
-            AppendBigEndian(out, &u, 1, 4);
+            n = view_ != nullptr ? view_(address_).size : static_cast<const std::vector<bool> *>(address_)->size();
+            size = n * static_cast<std::size_t>(type_.size);
         }
-        out.insert(out.end(), s, s + n);
+        if (size >= Buffer::kByteCountMask - 16)
+            throw std::length_error("norooto::TTree::Fill: vector in '" + spec_.name + "' is larger than 1 GB");
+        return n;
+    }
+
+    // As ROOT writes a vector: byte count, version of the branch, number of elements, the elements.
+    void FillVector(std::vector<std::uint8_t> &out) const
+    {
+        const auto n = static_cast<std::uint32_t>(VectorElements());
+        const std::size_t start = out.size();
+        out.resize(start + 4);
+        AppendBigEndian(out, &kBranchElementVersion, 1, 2);
+        AppendBigEndian(out, &n, 1, 4);
+        if (type_.code == 'C') {
+            for (const auto &s : *static_cast<const std::vector<std::string> *>(address_))
+                AppendString(out, s.data(), s.size());
+        } else if (type_.code == 'O') {
+            for (const bool v : *static_cast<const std::vector<bool> *>(address_))
+                out.push_back(v ? 1 : 0);
+        } else if (n > 0) {
+            AppendBigEndian(out, view_(address_).data, n, static_cast<std::size_t>(type_.size));
+        }
+        const auto count = static_cast<std::uint32_t>(out.size() - start - 4) | Buffer::kByteCountMask;
+        for (std::size_t i = 0; i < 4; ++i)
+            out[start + i] = static_cast<std::uint8_t>(count >> (24 - 8 * i));
     }
 
     LeafSpec spec_;
@@ -336,11 +440,13 @@ private:
     bool is_range_ = false;
     std::int32_t len_;
     std::int64_t maximum_ = 0;
+    const VectorType *vector_ = nullptr;
+    VectorViewer view_ = nullptr;
 };
 
 // ########################################################################
 
-//! One branch (TBranch) with one leaf, its basket being filled and the baskets written.
+//! One branch (TBranch, or TBranchElement for a std::vector) with one leaf, its basket being filled and the baskets written.
 class TreeBranch final : public Object {
 public:
     TreeBranch(std::string name, std::string title, std::unique_ptr<TreeLeaf> leaf, std::int32_t basket_size,
@@ -352,7 +458,10 @@ public:
         nevbufsize_ = NewBasketNevBufSize();
     }
 
-    [[nodiscard]] std::string ClassName() const override { return "TBranch"; }
+    [[nodiscard]] std::string ClassName() const override
+    {
+        return leaf_->Vector() != nullptr ? "TBranchElement" : "TBranch";
+    }
     [[nodiscard]] std::string GetName() const override { return name_; }
     [[nodiscard]] std::string GetTitle() const override { return title_; }
 
@@ -448,12 +557,38 @@ public:
 
     void Stream(Buffer &b) const override
     {
+        const auto *vector = leaf_->Vector();
+        if (vector == nullptr) {
+            StreamBranch(b);
+            return;
+        }
+        const auto start = b.StartObject(kBranchElementVersion);
+        StreamBranch(b);
+        b.WriteString(vector->class_name);
+        b.WriteString("");              // fParentName
+        b.WriteString("");              // fClonesName
+        b.WriteU32(vector->checksum);   // fCheckSum
+        b.WriteI16(kVectorVersion);     // fClassVersion
+        b.WriteI32(-1);                 // fID
+        b.WriteI32(0);                  // fType
+        b.WriteI32(-1);                 // fStreamerType
+        b.WriteI32(0);                  // fMaximum
+        b.WriteObjectAny(nullptr);      // fBranchCount
+        b.WriteObjectAny(nullptr);      // fBranchCount2
+        b.EndObject(start);
+    }
+
+private:
+    //! The TBranch part of the object.
+    void StreamBranch(Buffer &b) const
+    {
+        const bool element = leaf_->Vector() != nullptr;
         const auto write_basket = static_cast<std::int32_t>(basket_bytes_.size());
         // As TBranch::Streamer: the arrays are written with fWriteBasket + 1 slots, at least 10.
         const std::int32_t max_baskets = std::max(kMinMaxBaskets, write_basket + 1);
 
         const auto start = b.StartObject(13); // TBranch
-        StreamTNamed(b, name_, title_, kBranchBits);
+        StreamTNamed(b, name_, title_, element ? kBranchElementBits : kBranchBits);
         const auto fill = b.StartObject(2); // TAttFill
         b.WriteI16(0);                      // fFillColor
         b.WriteI16(1001);                   // fFillStyle
@@ -466,7 +601,7 @@ public:
         StreamIOFeatures(b);
         b.WriteI32(0); // fOffset
         b.WriteI32(max_baskets);
-        b.WriteI32(0); // fSplitLevel
+        b.WriteI32(element ? 99 : 0); // fSplitLevel, ROOT's default for objects
         b.WriteI64(entries_);
         b.WriteI64(0); // fFirstEntry
         b.WriteI64(tot_bytes_);
@@ -491,7 +626,6 @@ public:
         b.EndObject(start);
     }
 
-private:
     [[nodiscard]] std::int32_t NewBasketNevBufSize() const
     {
         return entry_offset_len_ > 0 ? entry_offset_len_ : leaf_->FixedSize();
@@ -538,11 +672,9 @@ void TTree::Branch(const std::string &name, const void *address, const std::stri
     AddBranch(name, address, leaflist, basket_size, false, "");
 }
 
-void TTree::AddBranch(const std::string &name, const void *address, const std::string &leaflist, int basket_size,
-                      bool std_string, const std::string &title)
+void TTree::CheckBranch(const std::string &name, const std::string &leaf, const void *address, int basket_size) const
 {
-    File &file = directory_.file_;
-    if (!file.IsOpen())
+    if (!directory_.file_.IsOpen())
         throw std::logic_error("norooto::TTree::Branch: file is closed");
     if (entries_ > 0)
         throw std::logic_error("norooto::TTree::Branch: '" + name + "' added after the first Fill()");
@@ -552,15 +684,20 @@ void TTree::AddBranch(const std::string &name, const void *address, const std::s
         throw std::invalid_argument("norooto::TTree::Branch: null address for '" + name + "'");
     if (basket_size <= 0)
         throw std::invalid_argument("norooto::TTree::Branch: invalid basket size for '" + name + "'");
-
-    const auto spec = detail::ParseLeafList(leaflist);
-    const auto &type = detail::FindLeafType(spec.code, leaflist);
     for (const auto &branch : branches_) {
         if (branch->GetName() == name)
             throw std::invalid_argument("norooto::TTree::Branch: tree '" + name_ + "' already has a branch '" + name + "'");
-        if (branch->Leaf().GetName() == spec.name)
-            throw std::invalid_argument("norooto::TTree::Branch: tree '" + name_ + "' already has a leaf '" + spec.name + "'");
+        if (branch->Leaf().GetName() == leaf)
+            throw std::invalid_argument("norooto::TTree::Branch: tree '" + name_ + "' already has a leaf '" + leaf + "'");
     }
+}
+
+void TTree::AddBranch(const std::string &name, const void *address, const std::string &leaflist, int basket_size,
+                      bool std_string, const std::string &title)
+{
+    const auto spec = detail::ParseLeafList(leaflist);
+    const auto &type = detail::FindLeafType(spec.code, leaflist);
+    CheckBranch(name, spec.name, address, basket_size);
 
     detail::TreeLeaf *count = nullptr;
     if (!spec.count.empty()) {
@@ -573,9 +710,28 @@ void TTree::AddBranch(const std::string &name, const void *address, const std::s
                                         spec.count + "' added to the tree before it");
     }
 
+    auto leaf = std::make_unique<detail::TreeLeaf>(spec, type, address, count, std_string);
+    MakeBranch(name, title.empty() ? leaflist : title, std::move(leaf), basket_size);
+    if (count != nullptr)
+        count->SetRange();
+}
+
+void TTree::AddVectorBranch(const std::string &name, const void *address, char code, detail::VectorViewer view,
+                            int basket_size)
+{
+    CheckBranch(name, name, address, basket_size);
+    MakeBranch(name, name,
+               std::make_unique<detail::TreeLeaf>(name, detail::FindLeafType(code, name), address,
+                                                  detail::FindVectorType(code), view),
+               basket_size);
+}
+
+void TTree::MakeBranch(const std::string &name, const std::string &title, std::unique_ptr<detail::TreeLeaf> leaf,
+                       int basket_size)
+{
+    File &file = directory_.file_;
     // As ROOT, a basket must have room for its header and entry offsets.
-    const bool variable = count != nullptr || spec.code == 'C';
-    basket_size = std::max(basket_size, 100 + (variable ? detail::kDefaultEntryOffsetLen : 0));
+    basket_size = std::max(basket_size, 100 + (leaf->VariableSize() ? detail::kDefaultEntryOffsetLen : 0));
 
     File::Key key;
     key.class_name = "TBasket";
@@ -584,10 +740,7 @@ void TTree::AddBranch(const std::string &name, const void *address, const std::s
     key.big = true;
     const auto keylen = static_cast<std::int32_t>(file.NextKeyLength(key) + 19); // + TBasket fields
 
-    auto leaf = std::make_unique<detail::TreeLeaf>(spec, type, address, count, std_string);
-    if (count != nullptr)
-        count->SetRange();
-    branches_.push_back(std::make_unique<detail::TreeBranch>(name, title.empty() ? leaflist : title, std::move(leaf), basket_size,
+    branches_.push_back(std::make_unique<detail::TreeBranch>(name, title, std::move(leaf), basket_size,
                                                              file.options_.compression.Settings(), keylen));
     saved_ = false;
 }

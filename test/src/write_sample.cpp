@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <iostream>
 #include <string>
+#include <vector>
 
 int main(int argc, char **argv)
 {
@@ -88,6 +89,12 @@ int main(int argc, char **argv)
     tree.Branch("flag", &flag);
     tree.Branch("label", &label);
     tree.Branch("fixed", &fixed);
+    std::vector<double> vector;
+    std::vector<bool> bools;
+    std::vector<std::string> strings;
+    tree.Branch("vector", &vector);
+    tree.Branch("bools", &bools);
+    tree.Branch("strings", &strings);
     for (int i = 0; i < 100000; ++i) {
         mult = i % 8;
         for (int j = 0; j < mult; ++j) {
@@ -99,6 +106,9 @@ int main(int argc, char **argv)
         flag = i % 3 == 0;
         label = "event " + std::to_string(i);
         fixed = {static_cast<float>(i), -1.f * static_cast<float>(i), 0.5f};
+        vector.assign(energy, energy + mult);
+        bools.assign(static_cast<std::size_t>(mult), i % 2 == 0);
+        strings.assign(static_cast<std::size_t>(i % 3), label);
         tree.Fill();
     }
 

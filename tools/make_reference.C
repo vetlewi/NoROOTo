@@ -45,6 +45,8 @@ void make_reference(const char *path = "reference.root")
     tree->Branch("d", &d, "d/D");
     tree->Branch("o", &o, "o/O");
     tree->Branch("c", c, "c/C");
+    std::vector<int> v;
+    tree->Branch("v", &v);
     tree->Fill();
 
     auto ntuple = new TNtuple("ntuple", "", "x");
