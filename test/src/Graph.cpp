@@ -60,6 +60,33 @@ TEST_CASE("Graphs serialize exactly as ROOT does")
     }
 }
 
+TEST_CASE("Graphs with errors serialize exactly as ROOT does")
+{
+    const std::vector<double> ex = {2., 0.1, 0.2, 3.};
+    const std::vector<double> ey = {1., 0.25, 5., 100.};
+    SUBCASE("Axes that make room for the error bars")
+    {
+        noroot::TGraphErrors g("graph_errors", "with errors", kX, kY, ex, ey, "E [keV]", "#rho");
+        g.attributes.marker_style = 20;
+        CHECK(g.ClassName() == "TGraphErrors");
+        CHECK(Serialize(g) == golden::graph_errors);
+    }
+    SUBCASE("Points added one by one")
+    {
+        noroot::TGraphErrors g("graph_errors", "with errors");
+        for (std::size_t i = 0; i < kX.size(); ++i)
+            g.AddPoint(kX[i], kY[i], ex[i], ey[i]);
+        g.x_title = "E [keV]";
+        g.y_title = "#rho";
+        g.attributes.marker_style = 20;
+        CHECK(Serialize(g) == golden::graph_errors);
+    }
+    SUBCASE("Errors in y only")
+    {
+        CHECK(Serialize(noroot::TGraphErrors("graph_errors_y", "errors in y", kX, kY, {}, ey)) == golden::graph_errors_y);
+    }
+}
+
 TEST_CASE("Points that are not finite do not affect the axes")
 {
     const double nan = std::numeric_limits<double>::quiet_NaN();
@@ -67,6 +94,7 @@ TEST_CASE("Points that are not finite do not affect the axes")
     noroot::TGraph g("g", "", {1., 2., 3.}, {nan, inf, 1.}, "x");
     CHECK_NOTHROW(Serialize(g));
     CHECK_NOTHROW(Serialize(noroot::TGraph("g", "", {nan}, {-inf}, "x")));
+    CHECK_NOTHROW(Serialize(noroot::TGraphErrors("g", "", {1., 2.}, {1., 2.}, {nan, 0.}, {inf, 0.}, "x")));
 }
 
 TEST_CASE("Invalid graphs are rejected")
@@ -75,4 +103,13 @@ TEST_CASE("Invalid graphs are rejected")
     noroot::TGraph g("g", "", kX, kY);
     g.y.pop_back();
     CHECK_THROWS_AS(Serialize(g), std::invalid_argument);
+
+    CHECK_THROWS_AS(noroot::TGraphErrors("g", "", kX, kY, {1.}, {}), std::invalid_argument);
+    CHECK_THROWS_AS(noroot::TGraphErrors("g", "", kX, kY, {}, {1.}), std::invalid_argument);
+    noroot::TGraphErrors e("g", "", kX, kY, {}, {}, "x");
+    e.ex.pop_back();
+    CHECK_THROWS_AS(Serialize(e), std::invalid_argument);
+    e.ex = kX;
+    e.ey.clear();
+    CHECK_THROWS_AS(Serialize(e), std::invalid_argument);
 }

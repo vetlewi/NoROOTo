@@ -73,5 +73,16 @@ void make_golden(const char *path = "golden.root")
     ge.SetNameTitle("graph_empty", "empty;x;y");
     ge.Write();
 
+    // The axes make room for the error bars; without errors in x they are 0.
+    const double gex[] = {2., 0.1, 0.2, 3.};
+    const double gey[] = {1., 0.25, 5., 100.};
+    TGraphErrors gr(4, gx, gy, gex, gey);
+    gr.SetNameTitle("graph_errors", "with errors;E [keV];#rho");
+    gr.SetMarkerStyle(20);
+    gr.Write();
+    TGraphErrors gry(4, gx, gy, nullptr, gey);
+    gry.SetNameTitle("graph_errors_y", "errors in y");
+    gry.Write();
+
     file.Close();
 }

@@ -1,6 +1,6 @@
 /*!
  * \file Graph.h
- * \brief Graphs: points (x, y), written as ROOT's TGraph.
+ * \brief Graphs: points (x, y), with or without errors, written as ROOT's TGraph and TGraphErrors.
  */
 
 #ifndef NOROOT_GRAPH_H
@@ -11,6 +11,7 @@
 
 #include <cstddef>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace noroot {
@@ -53,9 +54,45 @@ public:
     std::string option;      //!< Default draw option, e.g. "alp".
     Attributes attributes;   //!< With ROOT's defaults for graphs: black lines, fill color 0, style 1000.
 
+protected:
+    // The part of the object that derived graphs write as their base class.
+    void StreamGraph(Buffer &buffer) const;
+    // Throw std::invalid_argument unless v has one value per point.
+    void CheckSize(const std::vector<double> &v, const char *what) const;
+
+    // The smallest and largest finite value to show, error bars included; 0 and 0 if there are none.
+    [[nodiscard]] virtual std::pair<double, double> XRange() const;
+    [[nodiscard]] virtual std::pair<double, double> YRange() const;
+
 private:
     void CheckSize() const;
     [[nodiscard]] TH1F MakeFrame() const;
+};
+
+//! A graph of points with symmetric errors in x and y (ROOT's TGraphErrors).
+class TGraphErrors : public TGraph {
+public:
+    //! An empty graph; add points with AddPoint() or to x, y, ex and ey.
+    TGraphErrors(std::string name, std::string title);
+
+    //! With the given points and errors. An empty ex or ey means errors of 0.
+    /*! \throws std::invalid_argument unless the others have the same length. */
+    TGraphErrors(std::string name, std::string title, std::vector<double> x, std::vector<double> y,
+                 std::vector<double> ex, std::vector<double> ey, std::string x_title = "", std::string y_title = "");
+
+    [[nodiscard]] std::string ClassName() const override { return "TGraphErrors"; }
+
+    //! \throws std::invalid_argument if x, y, ex and ey have different lengths.
+    void Stream(Buffer &buffer) const override;
+
+    void AddPoint(double px, double py, double pex = 0., double pey = 0.);
+
+    std::vector<double> ex;
+    std::vector<double> ey;
+
+protected:
+    [[nodiscard]] std::pair<double, double> XRange() const override;
+    [[nodiscard]] std::pair<double, double> YRange() const override;
 };
 
 } // namespace noroot

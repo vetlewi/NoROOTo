@@ -20,7 +20,7 @@ Supported today:
 - `TH1`, `TH2` and `TH3` histograms with `double`, `float` or `int32` bins
   (`TH1D`, `TH1F`, `TH1I`, …), fixed or variable bin widths, under- and overflow,
   axis titles and drawing attributes
-- `TGraph`, with axis titles and drawing attributes
+- `TGraph` and `TGraphErrors`, with axis titles and drawing attributes
 - `TTree` and `TNtuple`, filled entry by entry as in ROOT, with branches of
   numbers, fixed and variable-size arrays (`x[n]/D`, `x[n][8]/i`) and strings
 - `TNamed` (a named string) and `TParameter<T>` (a named number) for
@@ -63,6 +63,10 @@ noroot::TGraph graph("efficiency", "Efficiency", {121.8, 344.3, 1408.0}, {0.21, 
 graph.AddPoint(2614.5, 0.02);
 graph.option = "alp";
 file.Write(graph);
+
+noroot::TGraphErrors points("points", "Measured", {1., 2.}, {10., 12.}, {}, {0.5, 0.7}); // no errors in x
+points.AddPoint(3., 15., 0.1, 0.9);                                                      // x, y, ex, ey
+file.Write(points);
 ```
 
 ## Trees

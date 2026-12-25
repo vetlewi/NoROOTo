@@ -23,6 +23,9 @@ void make_reference(const char *path = "reference.root")
     auto graph = new TGraph(1);
     graph->SetName("graph");
     graph->Write();
+    auto errors = new TGraphErrors(1);
+    errors->SetName("errors");
+    errors->Write();
 
     // One leaf of every type NoROOTo writes: TLeafB, S, I, L, F, D, O and C.
     auto tree = new TTree("tree", "");

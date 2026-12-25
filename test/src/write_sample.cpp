@@ -62,6 +62,10 @@ int main(int argc, char **argv)
     file.Mkdir("graphs").Write(graph);
     file.Mkdir("graphs").Write(noroot::TGraph("plain", "no axis titles", {1., 2.}, {3., 4.}));
 
+    noroot::TGraphErrors errors("errors", "with errors", {1., 2.}, {3., 4.}, {0.1, 0.2}, {0.3, 0.4}, "x", "y");
+    errors.AddPoint(3., 5., 0.3, 0.5);
+    file.Mkdir("graphs").Write(errors);
+
     // Over 16 MiB uncompressed: stored in several compressed blocks.
     noroot::TH2D large("large", "large", {3000, 0., 3000.}, {1000, 0., 1000.});
     for (int x = 0; x < 3002; x += 7)

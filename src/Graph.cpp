@@ -35,15 +35,22 @@ public:
     }
 };
 
-//! The smallest and largest finite value; 0 and 0 if there are none.
-std::pair<double, double> Range(const std::vector<double> &v)
+//! The smallest and largest finite value of v, or of v -+ errors if given; 0 and 0 if there are none.
+std::pair<double, double> Range(const std::vector<double> &v, const std::vector<double> *errors = nullptr)
 {
     double low = std::numeric_limits<double>::infinity();
     double high = -low;
-    for (const double value : v) {
+    const auto add = [&](double value) {
         if (std::isfinite(value)) {
             low = std::min(low, value);
             high = std::max(high, value);
+        }
+    };
+    for (std::size_t i = 0; i < v.size(); ++i) {
+        add(v[i]);
+        if (errors != nullptr) {
+            add(v[i] - (*errors)[i]);
+            add(v[i] + (*errors)[i]);
         }
     }
     if (low > high)
@@ -77,21 +84,30 @@ void TGraph::AddPoint(double px, double py)
     y.push_back(py);
 }
 
+void TGraph::CheckSize(const std::vector<double> &v, const char *what) const
+{
+    if (v.size() != x.size())
+        throw std::invalid_argument("noroot: graph '" + name + "' has " + std::to_string(x.size()) + " x values but " +
+                                    std::to_string(v.size()) + " " + what);
+}
+
 void TGraph::CheckSize() const
 {
-    if (x.size() != y.size())
-        throw std::invalid_argument("noroot: graph '" + name + "' has " + std::to_string(x.size()) + " x and " +
-                                    std::to_string(y.size()) + " y values");
+    CheckSize(y, "y values");
     if (x.size() > static_cast<std::size_t>(std::numeric_limits<std::int32_t>::max()) - 2)
         throw std::length_error("noroot: graph '" + name + "' has more points than ROOT supports");
 }
+
+std::pair<double, double> TGraph::XRange() const { return Range(x); }
+
+std::pair<double, double> TGraph::YRange() const { return Range(y); }
 
 // The histogram TGraph::GetHistogram() makes for the axes: 10 % of room around the
 // points, but not beyond zero if they are all on one side of it.
 TH1F TGraph::MakeFrame() const
 {
-    auto [xmin, xmax] = Range(x);
-    auto [ymin, ymax] = Range(y);
+    auto [xmin, xmax] = XRange();
+    auto [ymin, ymax] = YRange();
     if (xmin == xmax)
         xmax += 1.;
     if (ymin == ymax)
@@ -121,7 +137,9 @@ TH1F TGraph::MakeFrame() const
     return frame;
 }
 
-void TGraph::Stream(Buffer &b) const
+void TGraph::Stream(Buffer &b) const { StreamGraph(b); }
+
+void TGraph::StreamGraph(Buffer &b) const
 {
     CheckSize();
     const EmptyList functions;
@@ -141,6 +159,47 @@ void TGraph::Stream(Buffer &b) const
     b.WriteF64(minimum);
     b.WriteF64(maximum);
     b.WriteString(option);
+    b.EndObject(start);
+}
+
+// ########################################################################
+
+TGraphErrors::TGraphErrors(std::string name_, std::string title_) : TGraph(std::move(name_), std::move(title_)) {}
+
+TGraphErrors::TGraphErrors(std::string name_, std::string title_, std::vector<double> x_, std::vector<double> y_,
+                           std::vector<double> ex_, std::vector<double> ey_, std::string x_title_,
+                           std::string y_title_)
+    : TGraph(std::move(name_), std::move(title_), std::move(x_), std::move(y_), std::move(x_title_),
+             std::move(y_title_)),
+      ex(std::move(ex_)), ey(std::move(ey_))
+{
+    if (ex.empty())
+        ex.resize(x.size());
+    if (ey.empty())
+        ey.resize(x.size());
+    CheckSize(ex, "errors in x");
+    CheckSize(ey, "errors in y");
+}
+
+void TGraphErrors::AddPoint(double px, double py, double pex, double pey)
+{
+    TGraph::AddPoint(px, py);
+    ex.push_back(pex);
+    ey.push_back(pey);
+}
+
+std::pair<double, double> TGraphErrors::XRange() const { return Range(x, &ex); }
+
+std::pair<double, double> TGraphErrors::YRange() const { return Range(y, &ey); }
+
+void TGraphErrors::Stream(Buffer &b) const
+{
+    CheckSize(ex, "errors in x"); // before the ranges are worked out from them
+    CheckSize(ey, "errors in y");
+    const auto start = b.StartObject(3); // TGraphErrors
+    StreamGraph(b);
+    StreamPoints(b, ex);
+    StreamPoints(b, ey);
     b.EndObject(start);
 }
 
