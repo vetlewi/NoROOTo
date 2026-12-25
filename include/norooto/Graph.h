@@ -34,17 +34,15 @@ public:
            std::string x_title = "", std::string y_title = "");
 
     [[nodiscard]] std::string ClassName() const override { return "TGraph"; }
-    [[nodiscard]] std::string GetName() const override { return name; }
-    [[nodiscard]] std::string GetTitle() const override { return title; }
-
-    //! \throws std::invalid_argument if x and y have different lengths.
-    void Stream(Buffer &buffer) const override;
+    [[nodiscard]] std::string GetName() const override { return name_; }
+    [[nodiscard]] std::string GetTitle() const override { return title_; }
+    void SetName(std::string name) { name_ = std::move(name); }
+    void SetTitle(std::string title) { title_ = std::move(title); }
 
     void AddPoint(double px, double py);
     [[nodiscard]] std::size_t GetN() const { return x.size(); }
 
-    std::string name;
-    std::string title;
+    // x and y must have the same length when the graph is written, or that throws std::invalid_argument.
     std::vector<double> x;
     std::vector<double> y;
     std::string x_title;
@@ -56,7 +54,7 @@ public:
 
 protected:
     // The part of the object that derived graphs write as their base class.
-    void StreamGraph(Buffer &buffer) const;
+    void StreamGraph(detail::Buffer &buffer) const;
     // Throw std::invalid_argument unless v has one value per point.
     void CheckSize(const std::vector<double> &v, const char *what) const;
 
@@ -65,8 +63,12 @@ protected:
     [[nodiscard]] virtual std::pair<double, double> YRange() const;
 
 private:
+    void Stream(detail::Buffer &buffer) const override;
     void CheckSize() const;
     [[nodiscard]] TH1F MakeFrame() const;
+
+    std::string name_;
+    std::string title_;
 };
 
 //! A graph of points with symmetric errors in x and y (ROOT's TGraphErrors).
@@ -82,17 +84,18 @@ public:
 
     [[nodiscard]] std::string ClassName() const override { return "TGraphErrors"; }
 
-    //! \throws std::invalid_argument if x, y, ex and ey have different lengths.
-    void Stream(Buffer &buffer) const override;
-
     void AddPoint(double px, double py, double pex = 0., double pey = 0.);
 
+    // As x and y, these must have one value per point when the graph is written.
     std::vector<double> ex;
     std::vector<double> ey;
 
 protected:
     [[nodiscard]] std::pair<double, double> XRange() const override;
     [[nodiscard]] std::pair<double, double> YRange() const override;
+
+private:
+    void Stream(detail::Buffer &buffer) const override;
 };
 
 } // namespace norooto

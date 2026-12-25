@@ -17,6 +17,15 @@ namespace norooto {
 
 class Object;
 
+namespace detail {
+
+class Buffer;
+
+//! Lets the library (and its tests) call Object::Stream(), which users do not see.
+struct ObjectAccess {
+    static void Stream(const Object &object, Buffer &buffer);
+};
+
 //! Growable byte buffer that writes values the way ROOT's TBufferFile does.
 /*!
  * All numbers are written big-endian. Objects are written with a byte count
@@ -106,6 +115,10 @@ private:
     std::map<std::string, std::uint32_t, std::less<>> classes_; // class name -> tag
     std::map<const Object *, std::uint32_t> objects_;           // object -> tag
 };
+
+} // namespace detail
+
+using detail::Buffer; // for the library's own sources; this header is not installed
 
 } // namespace norooto
 

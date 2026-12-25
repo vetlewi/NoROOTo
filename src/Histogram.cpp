@@ -1,6 +1,6 @@
 #include "norooto/Histogram.h"
 
-#include "norooto/Buffer.h"
+#include "Buffer.h"
 
 #include "Streamers.h"
 

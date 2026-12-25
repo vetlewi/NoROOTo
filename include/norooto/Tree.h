@@ -19,7 +19,6 @@
 
 namespace norooto {
 
-class Buffer;
 class Directory;
 
 namespace detail {
@@ -158,7 +157,7 @@ protected:
     TTree(Directory &directory, std::string name, std::string title);
 
     // The TTree part of the object (TNtuple streams it as its base class).
-    void StreamTree(Buffer &b) const;
+    void StreamTree(detail::Buffer &b) const;
 
     // title: of the branch; empty for the leaf list, as TTree::Branch() does.
     void AddBranch(const std::string &name, const void *address, const std::string &leaflist, int basket_size,
@@ -169,7 +168,7 @@ private:
     friend class File;
 
     [[nodiscard]] std::string ClassName() const override { return "TTree"; }
-    void Stream(Buffer &b) const override { StreamTree(b); }
+    void Stream(detail::Buffer &b) const override { StreamTree(b); }
 
     void WriteBasket(detail::TreeBranch &branch);
     void WriteTree();
@@ -216,7 +215,7 @@ private:
     TNtuple(Directory &directory, std::string name, std::string title, const std::string &varlist);
 
     [[nodiscard]] std::string ClassName() const override { return "TNtuple"; }
-    void Stream(Buffer &b) const override;
+    void Stream(detail::Buffer &b) const override;
 
     std::vector<float> values_;
 };

@@ -1,4 +1,4 @@
-#include "norooto/Buffer.h"
+#include "Buffer.h"
 
 #include "norooto/Object.h"
 
@@ -7,6 +7,8 @@
 #include <string>
 
 namespace norooto {
+
+void detail::ObjectAccess::Stream(const Object &object, Buffer &buffer) { object.Stream(buffer); }
 
 void Buffer::WriteU16(std::uint16_t v)
 {
@@ -153,7 +155,7 @@ void Buffer::WriteObjectAny(const Object *object)
         WriteU32(kNewClassTag);
         WriteCString(class_name);
     }
-    object->Stream(*this);
+    ObjectAccess::Stream(*object, *this);
     const std::size_t count = data_.size() - start - 4;
     if (count >= kByteCountMask)
         throw std::length_error("norooto::Buffer: object larger than 1 GB cannot be byte-counted");

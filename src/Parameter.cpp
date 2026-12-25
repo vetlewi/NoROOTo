@@ -1,6 +1,6 @@
 #include "norooto/Parameter.h"
 
-#include "norooto/Buffer.h"
+#include "Buffer.h"
 
 #include "Streamers.h"
 
@@ -14,7 +14,7 @@ constexpr std::uint32_t kParameterBits = 0x00200000;
 
 } // namespace
 
-void TNamed::Stream(Buffer &b) const { detail::StreamTNamed(b, name, title, 0); }
+void TNamed::Stream(Buffer &b) const { detail::StreamTNamed(b, name_, title_, 0); }
 
 template <typename T>
 std::string TParameter<T>::ClassName() const
@@ -36,7 +36,7 @@ void TParameter<T>::Stream(Buffer &b) const
 {
     const auto start = b.StartObject(2);
     detail::StreamTObject(b, kParameterBits);
-    b.WriteString(name);
+    b.WriteString(name_);
     if constexpr (std::is_same_v<T, std::int64_t>)
         b.WriteI64(value);
     else if constexpr (std::is_same_v<T, std::int32_t>)

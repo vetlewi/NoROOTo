@@ -1,6 +1,6 @@
 #include "norooto/File.h"
 
-#include "norooto/Buffer.h"
+#include "Buffer.h"
 #include "norooto/Object.h"
 #include "norooto/Tree.h"
 
@@ -150,9 +150,9 @@ void Directory::WriteObject(const Object &object)
     key.cycle = cycle;
 
     // References inside the object count from the start of its key.
-    Buffer &payload = file_.object_buffer_;
+    Buffer &payload = *file_.object_buffer_;
     payload.Reset(file_.NextKeyLength(key));
-    object.Stream(payload);
+    detail::ObjectAccess::Stream(object, payload);
     for (const auto &name : payload.ClassesWritten())
         file_.Register(name);
 
@@ -194,7 +194,8 @@ TNtuple &Directory::MakeNtuple(const std::string &name, const std::string &title
 // ########################################################################
 
 File::File(const std::string &path, FileOptions options)
-    : path_(path), options_(std::move(options)), uuid_(MakeUUID())
+    : path_(path), options_(std::move(options)), uuid_(MakeUUID()),
+      object_buffer_(std::make_unique<Buffer>())
 {
     detail::CheckCompression(options_.compression);
     stream_.open(path_, std::ios::in | std::ios::out | std::ios::trunc | std::ios::binary);
@@ -487,7 +488,7 @@ void File::Close()
     if (!open_)
         return;
     open_ = false; // also on failure: the file cannot be continued
-    object_buffer_ = Buffer();
+    *object_buffer_ = Buffer(); // frees its memory; the trees still need a buffer
     WriteTrees(*root_);
     CloseDirectory(*root_);
     WriteStreamerInfo();

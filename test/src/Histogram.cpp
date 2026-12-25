@@ -1,7 +1,7 @@
 #include <doctest/doctest.h>
-#include <norooto/Buffer.h>
 #include <norooto/Histogram.h>
 
+#include "Buffer.h"
 #include "GoldenData.h"
 
 #include <limits>
@@ -12,7 +12,7 @@ namespace {
 std::vector<std::uint8_t> Serialize(const norooto::Object &object)
 {
     norooto::Buffer b;
-    object.Stream(b);
+    norooto::detail::ObjectAccess::Stream(object, b);
     return b.Data();
 }
 

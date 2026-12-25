@@ -6,7 +6,6 @@
 #ifndef NOROOTO_FILE_H
 #define NOROOTO_FILE_H
 
-#include "norooto/Buffer.h"
 #include "norooto/Compression.h"
 
 #include <array>
@@ -15,11 +14,15 @@
 #include <memory>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace norooto {
 
+namespace detail {
 class Buffer;
+} // namespace detail
+
 class File;
 class Object;
 class TNtuple;
@@ -145,10 +148,10 @@ private:
     // Append a key with its payload at the end of the file; returns the serialized key header.
     // With compress, the payload is compressed when that is worthwhile. extra_header is
     // appended to the key header and counted in its length (the fields of a TBasket).
-    std::vector<std::uint8_t> AppendKey(const Key &key, const Buffer &payload, std::int64_t *seek_key = nullptr,
-                                        bool compress = false, const Buffer *extra_header = nullptr);
+    std::vector<std::uint8_t> AppendKey(const Key &key, const detail::Buffer &payload, std::int64_t *seek_key = nullptr,
+                                        bool compress = false, const detail::Buffer *extra_header = nullptr);
     std::vector<std::uint8_t> MakeKeyHeader(const Key &key, std::int64_t seek_key, std::int32_t objlen,
-                                            std::int32_t nbytes_payload, const Buffer *extra_header = nullptr) const;
+                                            std::int32_t nbytes_payload, const detail::Buffer *extra_header = nullptr) const;
     // Length of the header of a key appended next (without extra header).
     [[nodiscard]] std::size_t NextKeyLength(const Key &key) const;
     void WriteTrees(Directory &dir);
@@ -176,7 +179,7 @@ private:
     std::set<std::string> classes_;
     // Serializes objects written with Directory::Write(); kept between objects so large
     // histograms do not allocate (and page in) a new buffer each time. Released by Close().
-    Buffer object_buffer_;
+    std::unique_ptr<detail::Buffer> object_buffer_;
     std::unique_ptr<Directory> root_;
 };
 

@@ -12,6 +12,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace norooto {
@@ -116,7 +117,7 @@ protected:
     HistogramBase(int dimension, std::string name, std::string title, Axis x, Axis y, Axis z);
 
     //! Write the TH1 part of the object.
-    void StreamTH1(Buffer &buffer) const;
+    void StreamTH1(detail::Buffer &buffer) const;
 
     //! Validate axes and other sizes before writing.
     void Check(std::size_t contents_size) const;
@@ -151,7 +152,6 @@ public:
     H1(std::string name, std::string title, Axis x, std::vector<T> contents);
 
     [[nodiscard]] std::string ClassName() const override;
-    void Stream(Buffer &buffer) const override;
 
     [[nodiscard]] std::size_t Index(int x) const { return static_cast<std::size_t>(x); }
     T &At(int x) { return contents_.at(Index(x)); }
@@ -162,6 +162,8 @@ public:
     [[nodiscard]] const std::vector<T> &Contents() const { return contents_; }
 
 private:
+    void Stream(detail::Buffer &buffer) const override;
+
     std::vector<T> contents_;
 };
 
@@ -178,7 +180,6 @@ public:
     H2(std::string name, std::string title, Axis x, Axis y, std::vector<T> contents);
 
     [[nodiscard]] std::string ClassName() const override;
-    void Stream(Buffer &buffer) const override;
 
     [[nodiscard]] std::size_t Index(int x, int y) const
     {
@@ -194,6 +195,8 @@ public:
     double scale_factor = 1.; //!< TH2::fScalefactor
 
 private:
+    void Stream(detail::Buffer &buffer) const override;
+
     std::vector<T> contents_;
 };
 
@@ -210,7 +213,6 @@ public:
     H3(std::string name, std::string title, Axis x, Axis y, Axis z, std::vector<T> contents);
 
     [[nodiscard]] std::string ClassName() const override;
-    void Stream(Buffer &buffer) const override;
 
     [[nodiscard]] std::size_t Index(int x, int y, int z) const
     {
@@ -226,6 +228,8 @@ public:
     [[nodiscard]] const std::vector<T> &Contents() const { return contents_; }
 
 private:
+    void Stream(detail::Buffer &buffer) const override;
+
     std::vector<T> contents_;
 };
 

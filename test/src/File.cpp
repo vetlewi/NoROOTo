@@ -1,6 +1,7 @@
 #include <doctest/doctest.h>
 #include <norooto/NoROOTo.h>
 
+#include "Buffer.h"
 #include "Reader.h"
 
 #include <filesystem>
@@ -29,7 +30,7 @@ struct TempFile {
 std::vector<std::uint8_t> Serialize(const norooto::Object &object)
 {
     norooto::Buffer b;
-    object.Stream(b);
+    norooto::detail::ObjectAccess::Stream(object, b);
     return b.Data();
 }
 

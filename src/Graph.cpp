@@ -1,6 +1,6 @@
 #include "norooto/Graph.h"
 
-#include "norooto/Buffer.h"
+#include "Buffer.h"
 
 #include "Streamers.h"
 
@@ -66,12 +66,12 @@ void StreamPoints(Buffer &b, const std::vector<double> &v)
 
 } // namespace
 
-TGraph::TGraph(std::string name_, std::string title_) : TGraph(std::move(name_), std::move(title_), {}, {}) {}
+TGraph::TGraph(std::string name, std::string title) : TGraph(std::move(name), std::move(title), {}, {}) {}
 
-TGraph::TGraph(std::string name_, std::string title_, std::vector<double> x_, std::vector<double> y_,
+TGraph::TGraph(std::string name, std::string title, std::vector<double> x_, std::vector<double> y_,
                std::string x_title_, std::string y_title_)
-    : name(std::move(name_)), title(std::move(title_)), x(std::move(x_)), y(std::move(y_)),
-      x_title(std::move(x_title_)), y_title(std::move(y_title_))
+    : x(std::move(x_)), y(std::move(y_)), x_title(std::move(x_title_)), y_title(std::move(y_title_)),
+      name_(std::move(name)), title_(std::move(title))
 {
     attributes.line_color = 1;
     attributes.fill_style = 1000;
@@ -87,7 +87,7 @@ void TGraph::AddPoint(double px, double py)
 void TGraph::CheckSize(const std::vector<double> &v, const char *what) const
 {
     if (v.size() != x.size())
-        throw std::invalid_argument("norooto: graph '" + name + "' has " + std::to_string(x.size()) + " x values but " +
+        throw std::invalid_argument("norooto: graph '" + name_ + "' has " + std::to_string(x.size()) + " x values but " +
                                     std::to_string(v.size()) + " " + what);
 }
 
@@ -95,7 +95,7 @@ void TGraph::CheckSize() const
 {
     CheckSize(y, "y values");
     if (x.size() > static_cast<std::size_t>(std::numeric_limits<std::int32_t>::max()) - 2)
-        throw std::length_error("norooto: graph '" + name + "' has more points than ROOT supports");
+        throw std::length_error("norooto: graph '" + name_ + "' has more points than ROOT supports");
 }
 
 std::pair<double, double> TGraph::XRange() const { return Range(x); }
@@ -127,7 +127,7 @@ TH1F TGraph::MakeFrame() const
         bottom = 0.9 * ymin;
 
     const int nbins = static_cast<int>(std::max<std::size_t>(100, x.size()));
-    TH1F frame(name.empty() ? "Graph" : name, title, {nbins, left, right, x_title});
+    TH1F frame(name_.empty() ? "Graph" : name_, title_, {nbins, left, right, x_title});
     frame.YAxis().min = bottom;
     frame.YAxis().max = top;
     frame.YAxis().title = y_title;
@@ -149,7 +149,7 @@ void TGraph::StreamGraph(Buffer &b) const
 
     b.Reserve(b.Size() + 2048 + 16 * x.size());
     const auto start = b.StartObject(5); // TGraph
-    detail::StreamTNamed(b, name, title, kGraphBits);
+    detail::StreamTNamed(b, name_, title_, kGraphBits);
     detail::StreamAttributes(b, attributes);
     b.WriteI32(static_cast<std::int32_t>(x.size()));
     StreamPoints(b, x);
@@ -164,12 +164,12 @@ void TGraph::StreamGraph(Buffer &b) const
 
 // ########################################################################
 
-TGraphErrors::TGraphErrors(std::string name_, std::string title_) : TGraph(std::move(name_), std::move(title_)) {}
+TGraphErrors::TGraphErrors(std::string name, std::string title) : TGraph(std::move(name), std::move(title)) {}
 
-TGraphErrors::TGraphErrors(std::string name_, std::string title_, std::vector<double> x_, std::vector<double> y_,
+TGraphErrors::TGraphErrors(std::string name, std::string title, std::vector<double> x_, std::vector<double> y_,
                            std::vector<double> ex_, std::vector<double> ey_, std::string x_title_,
                            std::string y_title_)
-    : TGraph(std::move(name_), std::move(title_), std::move(x_), std::move(y_), std::move(x_title_),
+    : TGraph(std::move(name), std::move(title), std::move(x_), std::move(y_), std::move(x_title_),
              std::move(y_title_)),
       ex(std::move(ex_)), ey(std::move(ey_))
 {
