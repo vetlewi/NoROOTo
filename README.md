@@ -18,7 +18,7 @@ zstd is used when it is found. Build with `-DNOROOTO_ENABLE_ZLIB=OFF` or
 Supported today:
 
 - `TH1`, `TH2` and `TH3` histograms with `double`, `float` or `int32` bins
-  (`TH1D`, `TH1F`, `TH1I`, …), fixed or variable bin widths, under- and overflow,
+  (`TH1D`, `TH1F`, `TH1I`, …), and `TProfile`; fixed or variable bin widths, under- and overflow,
   axis titles and drawing attributes
 - `TGraph`, `TGraphErrors` and `TGraphAsymmErrors`, with axis titles and drawing attributes
 - `TTree` and `TNtuple`, filled entry by entry as in ROOT, with branches of
@@ -54,6 +54,24 @@ int main()
     file.Close();          // the destructor also closes
 }
 ```
+
+## Profiles
+
+A `TProfile` holds the sums ROOT works out the mean and its error from:
+
+```cpp
+norooto::TProfile profile("profile", "Mean y", {100, 0., 10., "x"});
+for (/* each x, y; bin is the bin of x */) {
+    profile.At(bin) += y;              // sum of y
+    profile.sumw2[bin] += y * y;       // sum of y^2
+    profile.bin_entries[bin] += 1.;    // number of values
+    profile.entries += 1.;
+}
+file.Write(profile);
+```
+
+With weights, add `w * y`, `w * y * y` and `w`, and keep the sum of `w * w` in
+`bin_sumw2`, which is empty otherwise.
 
 ## Graphs
 

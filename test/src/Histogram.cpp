@@ -110,6 +110,66 @@ TEST_CASE("Histograms serialize exactly as ROOT does")
     }
 }
 
+TEST_CASE("Profiles serialize exactly as ROOT does")
+{
+    // The sums ROOT keeps when TProfile::Fill(x, y, w) is called.
+    const auto fill = [](norooto::TProfile &p, int bin, double x, double y, double w) {
+        const auto i = static_cast<std::size_t>(bin);
+        p.At(bin) += w * y;
+        p.sumw2[i] += w * y * y;
+        p.bin_entries[i] += w;
+        if (!p.bin_sumw2.empty())
+            p.bin_sumw2[i] += w * w;
+        p.entries += 1;
+        if (bin == 0 || bin == p.XAxis().nbins + 1)
+            return;
+        p.stats.tsumw += w;
+        p.stats.tsumw2 += w * w;
+        p.stats.tsumwx += w * x;
+        p.stats.tsumwx2 += w * x * x;
+        p.stats.tsumwy += w * y;
+        p.stats.tsumwy2 += w * y * y;
+    };
+    SUBCASE("With under- and overflow")
+    {
+        norooto::TProfile p("profile", "a profile", {4, 0., 4., "x"});
+        CHECK(p.ClassName() == "TProfile");
+        p.YAxis().title = "y";
+        fill(p, 1, 0.5, 1., 1.);
+        fill(p, 1, 0.5, 3., 1.);
+        fill(p, 2, 1.5, 2., 1.);
+        fill(p, 0, -1., 7., 1.);
+        fill(p, 5, 9., 5., 1.);
+        // bin_sumw2 stays empty: ROOT makes it only when a weight is not 1.
+        CHECK(Serialize(p) == golden::profile);
+    }
+    SUBCASE("With weights, limits in y and variable bins")
+    {
+        norooto::TProfile p("profile_w", "with weights", norooto::Axis(std::vector<double>{0., 1., 3., 7.}));
+        p.bin_sumw2.resize(p.GetNcells());
+        p.error_mode = norooto::ProfileErrors::kSpread;
+        p.y_min = -1.;
+        p.y_max = 5.;
+        fill(p, 1, 0.5, 2., 3.);
+        fill(p, 2, 2., 4., 0.5);
+        CHECK(Serialize(p) == golden::profile_w);
+    }
+}
+
+TEST_CASE("Invalid profiles are rejected")
+{
+    norooto::TProfile p("p", "", {4, 0., 4.});
+    CHECK_NOTHROW(Serialize(p));
+    p.bin_sumw2.resize(3);
+    CHECK_THROWS_AS(Serialize(p), std::invalid_argument);
+    p.bin_sumw2.clear();
+    p.bin_entries.pop_back();
+    CHECK_THROWS_AS(Serialize(p), std::invalid_argument);
+    p.bin_entries.resize(p.GetNcells());
+    p.sumw2.clear();
+    CHECK_THROWS_AS(Serialize(p), std::invalid_argument);
+}
+
 TEST_CASE("Histograms can be built from their bins")
 {
     SUBCASE("TH1D")

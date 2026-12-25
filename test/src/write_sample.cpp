@@ -58,6 +58,13 @@ int main(int argc, char **argv)
         h3.Contents()[i] = static_cast<double>(i);
     file.Mkdir("matrices").Write(h3);
 
+    norooto::TProfile profile("profile", "a profile", {2, 0., 2., "x"});
+    profile.At(1) = 4.; // y = 1 and 3
+    profile.sumw2[1] = 10.;
+    profile.bin_entries[1] = 2.;
+    profile.entries = 2;
+    file.Mkdir("matrices").Write(profile);
+
     norooto::TGraph graph("graph", "a graph", {1., 2., 4.}, {-1., 0.5, 3.}, "E [keV]", "#rho");
     graph.AddPoint(8., 2.);
     file.Mkdir("graphs").Write(graph);

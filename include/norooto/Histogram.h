@@ -233,6 +233,51 @@ private:
     std::vector<T> contents_;
 };
 
+//! How ROOT works out the error of a profile's bins (ROOT's EErrorType).
+enum class ProfileErrors : std::int32_t {
+    kMean = 0,    //!< Error of the mean: spread / sqrt(entries) (ROOT's default).
+    kSpread = 1,  //!< Spread of y (option "s").
+    kSpreadI = 2, //!< As kMean, but 1/sqrt(12 N) where the spread is 0, for integer y (option "i").
+    kSpreadG = 3, //!< 1/sqrt(sum of weights) (option "g").
+};
+
+//! Profile histogram (ROOT's TProfile): the mean of y, and its spread, in bins of x.
+/*!
+ * As in ROOT, a bin holds sums over the values y with weights w (1 if there are none):
+ *  - At(bin), Contents(): the sum of w*y, so ROOT shows At(bin) / bin_entries[bin];
+ *  - sumw2[bin]: the sum of w*y*y;
+ *  - bin_entries[bin]: the sum of w;
+ *  - bin_sumw2[bin]: the sum of w*w; leave empty without weights.
+ *
+ * Bin 0 is the underflow bin and bin nbins+1 the overflow bin. stats.tsumwy and
+ * stats.tsumwy2 are written too. All the vectors must have one value per bin when the
+ * profile is written, or that throws std::invalid_argument.
+ */
+class TProfile : public HistogramBase {
+public:
+    TProfile(std::string name, std::string title, Axis x);
+
+    [[nodiscard]] std::string ClassName() const override { return "TProfile"; }
+
+    double &At(int x) { return contents_.at(static_cast<std::size_t>(x)); }
+    [[nodiscard]] const double &At(int x) const { return contents_.at(static_cast<std::size_t>(x)); }
+
+    //! The sum of w*y in every bin, under- and overflow included.
+    std::vector<double> &Contents() { return contents_; }
+    [[nodiscard]] const std::vector<double> &Contents() const { return contents_; }
+
+    std::vector<double> bin_entries; //!< Sum of w in every bin.
+    std::vector<double> bin_sumw2;   //!< Sum of w*w in every bin; empty if there are no weights.
+    ProfileErrors error_mode = ProfileErrors::kMean;
+    double y_min = 0.; //!< Range of y accepted when filling in ROOT; no limits if y_min == y_max.
+    double y_max = 0.;
+
+private:
+    void Stream(detail::Buffer &buffer) const override;
+
+    std::vector<double> contents_;
+};
+
 using TH1D = H1<double>;
 using TH1F = H1<float>;
 using TH1I = H1<std::int32_t>;
