@@ -18,6 +18,7 @@ add_executable(${PROJECT_NAME}
     ${CMAKE_CURRENT_SOURCE_DIR}/src/main.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Buffer.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/File.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Graph.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Histogram.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Parameter.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Tree.cpp

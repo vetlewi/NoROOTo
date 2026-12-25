@@ -2,6 +2,7 @@
 #define NOROOT_STREAMERS_H
 
 #include "noroot/Buffer.h"
+#include "noroot/Histogram.h"
 
 #include <cstdint>
 #include <string>
@@ -25,6 +26,27 @@ inline void StreamTNamed(Buffer &b, const std::string &name, const std::string &
     b.WriteString(name);
     b.WriteString(title);
     b.EndObject(start);
+}
+
+//! TAttLine, TAttFill and TAttMarker, each with its byte count.
+inline void StreamAttributes(Buffer &b, const Attributes &attributes)
+{
+    const auto line = b.StartObject(2); // TAttLine
+    b.WriteI16(attributes.line_color);
+    b.WriteI16(attributes.line_style);
+    b.WriteI16(attributes.line_width);
+    b.EndObject(line);
+
+    const auto fill = b.StartObject(2); // TAttFill
+    b.WriteI16(attributes.fill_color);
+    b.WriteI16(attributes.fill_style);
+    b.EndObject(fill);
+
+    const auto marker = b.StartObject(3); // TAttMarker
+    b.WriteI16(attributes.marker_color);
+    b.WriteI16(attributes.marker_style);
+    b.WriteF32(attributes.marker_size);
+    b.EndObject(marker);
 }
 
 } // namespace noroot::detail

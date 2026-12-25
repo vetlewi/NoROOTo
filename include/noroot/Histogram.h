@@ -50,7 +50,7 @@ struct Axis {
     AxisStyle style;
 };
 
-//! Line, fill and marker attributes (TAttLine, TAttFill, TAttMarker). Defaults match ROOT's.
+//! Line, fill and marker attributes (TAttLine, TAttFill, TAttMarker). Defaults match ROOT's histograms.
 struct Attributes {
     std::int16_t line_color = 602;
     std::int16_t line_style = 1;
@@ -79,6 +79,8 @@ struct Statistics {
 
 //! Members shared by all histograms (ROOT's TH1).
 class HistogramBase : public Object {
+    friend class TGraph;
+
 public:
     [[nodiscard]] std::string GetName() const override { return name_; }
     [[nodiscard]] std::string GetTitle() const override { return title_; }
@@ -124,6 +126,7 @@ protected:
     std::string name_;
     std::string title_;
     int dimension_;
+    bool graph_frame_ = false; // set by TGraph for the histogram that holds its axes
     std::array<Axis, 3> axes_;
 };
 

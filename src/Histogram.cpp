@@ -15,8 +15,11 @@ namespace {
 
 // TObject bits ROOT leaves set on objects it writes.
 constexpr std::uint32_t kHistogramBits = 0x00000008; // kMustCleanup
+constexpr std::uint32_t kGraphFrameBits = 0x00000200; // TH1::kNoStats
 constexpr std::uint32_t kAxisBits = 0x00000000;
 constexpr std::uint32_t kFunctionListBits = 0x00014000;
+// The same for a histogram in a TGraph, which is not in a directory.
+constexpr std::uint32_t kGraphFrameFunctionListBits = 0x00004000;
 
 using detail::StreamTNamed;
 using detail::StreamTObject;
@@ -151,24 +154,8 @@ void HistogramBase::Check(std::size_t contents_size) const
 void HistogramBase::StreamTH1(Buffer &b) const
 {
     const auto start = b.StartObject(8); // TH1
-    StreamTNamed(b, name_, title_, kHistogramBits);
-
-    const auto line = b.StartObject(2); // TAttLine
-    b.WriteI16(attributes.line_color);
-    b.WriteI16(attributes.line_style);
-    b.WriteI16(attributes.line_width);
-    b.EndObject(line);
-
-    const auto fill = b.StartObject(2); // TAttFill
-    b.WriteI16(attributes.fill_color);
-    b.WriteI16(attributes.fill_style);
-    b.EndObject(fill);
-
-    const auto marker = b.StartObject(3); // TAttMarker
-    b.WriteI16(attributes.marker_color);
-    b.WriteI16(attributes.marker_style);
-    b.WriteF32(attributes.marker_size);
-    b.EndObject(marker);
+    StreamTNamed(b, name_, title_, graph_frame_ ? kGraphFrameBits : kHistogramBits);
+    detail::StreamAttributes(b, attributes);
 
     b.WriteI32(static_cast<std::int32_t>(GetNcells()));
     StreamAxis(b, "xaxis", axes_[0]);
@@ -190,7 +177,7 @@ void HistogramBase::StreamTH1(Buffer &b) const
     b.WriteString(option);
 
     const auto functions = b.StartObject(5); // TList fFunctions, always empty
-    StreamTObject(b, kFunctionListBits);
+    StreamTObject(b, graph_frame_ ? kGraphFrameFunctionListBits : kFunctionListBits);
     b.WriteString(""); // fName
     b.WriteI32(0);     // number of objects
     b.EndObject(functions);
